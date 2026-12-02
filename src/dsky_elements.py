@@ -7,14 +7,16 @@ import time
 import hw_config as cfg
 
 
-class Segment:
-    """Nejnizsi logicka jednotka sdruzujici 1 az N bitu posuvneho registru."""
+import time
+from machine import Pin
+import hw_config as cfg
 
-    def __init__(self, name, bits, write_cb):
+
+class TimedOutput:
+    """Zakladni trida pro binarni vystup s casovacem a neblokujicim blikanim."""
+
+    def __init__(self, name):
         self.name = name
-        self.bits = tuple(bits)
-        self._write_cb = write_cb
-
         self._logical_state = False
         self._physical_state = False
 
@@ -25,15 +27,11 @@ class Segment:
         self._expire_at_ms = None
         self._expire_state = False
 
-        self._apply_physical(False)
-
     def _apply_physical(self, state):
-        state = bool(state)
-        self._physical_state = state
-        self._write_cb(self.bits, state)
+        raise NotImplementedError
 
     def set(self, state, duration_ms=None):
-        """Nastavi stav segmentu. Volitelne po duration_ms prepne do opacneho stavu."""
+        """Nastavi stav vystupu. Volitelne po duration_ms prepne do opacneho stavu."""
         state = bool(state)
         self._is_blinking = False
         self._logical_state = state
@@ -47,15 +45,15 @@ class Segment:
         self._apply_physical(state)
 
     def on(self, duration_ms=None):
-        """Zapne segment (volitelne s automatickym vypnutim po duration_ms)."""
+        """Zapne vystup (volitelne s automatickym vypnutim po duration_ms)."""
         self.set(True, duration_ms=duration_ms)
 
     def off(self):
-        """Vypne segment a zrusi pripadne blikani i casovac."""
+        """Vypne vystup a zrusi pripadne blikani i casovac."""
         self.set(False)
 
     def toggle(self):
-        """Invertuje aktualni logicky stav segmentu."""
+        """Invertuje aktualni logicky stav vystupu."""
         self.set(not self._logical_state)
 
     def blink(self, period_ms=cfg.DEFAULT_BLINK_PERIOD_MS, duration_ms=None):
@@ -75,11 +73,11 @@ class Segment:
         self._apply_physical(True)
 
     def stop_blink(self, final_state=False):
-        """Zastavi blikani a nastavi segment do final_state."""
+        """Zastavi blikani a nastavi vystup do final_state."""
         self.set(final_state)
 
     def get_state(self):
-        """Vraci aktualni fyzicky stav segmentu."""
+        """Vraci aktualni fyzicky stav vystupu."""
         return self._physical_state
 
     def update(self, now_ms):
@@ -105,6 +103,35 @@ class Segment:
                 changed = True
 
         return changed
+
+
+class Segment(TimedOutput):
+    """Nejnizsi logicka jednotka sdruzujici 1 az N bitu posuvneho registru."""
+
+    def __init__(self, name, bits, write_cb):
+        super().__init__(name)
+        self.bits = tuple(bits)
+        self._write_cb = write_cb
+        self._apply_physical(False)
+
+    def _apply_physical(self, state):
+        state = bool(state)
+        self._physical_state = state
+        self._write_cb(self.bits, state)
+
+
+class OnboardLED(TimedOutput):
+    """Vestavena LED na Raspberry Pi Pico 2 W (pres CYW43)."""
+
+    def __init__(self, name="ONBOARD_LED"):
+        super().__init__(name)
+        self._pin = Pin("LED", Pin.OUT)
+        self._apply_physical(False)
+
+    def _apply_physical(self, state):
+        state = bool(state)
+        self._physical_state = state
+        self._pin.value(1 if state else 0)
 
 
 class Digit:
@@ -464,3 +491,386 @@ class DataRegister(BaseRegister):
         if self.sign_minus.update(now_ms):
             changed = True
         return changed
+
+
+import struct
+import time
+import hw_config as cfg
+
+
+class HTU21D:
+    """Neblokujici ovladac pro teplomer a vlhkomer HTU21D (No-Hold Master)."""
+
+    _CMD_TRIG_TEMP = b"\xF3"
+    _CMD_TRIG_HUM = b"\xF5"
+    _CMD_SOFT_RESET = b"\xFE"
+
+    _STATE_IDLE = 0
+    _STATE_WAIT_TEMP = 1
+    _STATE_WAIT_HUM = 2
+
+    def __init__(self, i2c, addr=cfg.HTU21D_ADDR, poll_period_ms=cfg.HTU21D_POLL_PERIOD_MS):
+        self._i2c = i2c
+        self._addr = addr
+        self._poll_period_ms = poll_period_ms
+
+        self._state = self._STATE_IDLE
+        self._state_ts = time.ticks_ms()
+        self._last_cycle_ms = time.ticks_add(self._state_ts, -poll_period_ms)
+
+        self._raw_temp = None
+        self._raw_hum = None
+        self._temp_c = None
+        self._hum_rh = None
+        self._buf = bytearray(3)
+
+        self._i2c.writeto(self._addr, self._CMD_SOFT_RESET)
+
+    @staticmethod
+    def _check_crc(msb, lsb, crc):
+        rem = (msb << 8) | lsb
+        rem <<= 8
+        rem |= crc
+        div = 0x988000
+        for i in range(16):
+            if rem & (1 << (23 - i)):
+                rem ^= div
+            div >>= 1
+        return rem == 0
+
+    def update(self, now_ms):
+        """Ridi stavovy automat mereni. Vraci True po dokonceni mereni obou velicin."""
+        if self._state == self._STATE_IDLE:
+            if time.ticks_diff(now_ms, self._last_cycle_ms) >= self._poll_period_ms:
+                self._i2c.writeto(self._addr, self._CMD_TRIG_TEMP)
+                self._state = self._STATE_WAIT_TEMP
+                self._state_ts = now_ms
+            return False
+
+        if self._state == self._STATE_WAIT_TEMP:
+            if time.ticks_diff(now_ms, self._state_ts) >= cfg.HTU21D_MEAS_TIME_MS:
+                self._i2c.readfrom_into(self._addr, self._buf)
+                if self._check_crc(self._buf[0], self._buf[1], self._buf[2]):
+                    raw = ((self._buf[0] << 8) | self._buf[1]) & 0xFFFC
+                    self._raw_temp = raw
+                    self._temp_c = -46.85 + 175.72 * (raw / 65536.0)
+                self._i2c.writeto(self._addr, self._CMD_TRIG_HUM)
+                self._state = self._STATE_WAIT_HUM
+                self._state_ts = now_ms
+            return False
+
+        if self._state == self._STATE_WAIT_HUM:
+            if time.ticks_diff(now_ms, self._state_ts) >= cfg.HTU21D_MEAS_TIME_MS:
+                self._i2c.readfrom_into(self._addr, self._buf)
+                if self._check_crc(self._buf[0], self._buf[1], self._buf[2]):
+                    raw = ((self._buf[0] << 8) | self._buf[1]) & 0xFFFC
+                    self._raw_hum = raw
+                    hum = -6.0 + 125.0 * (raw / 65536.0)
+                    self._hum_rh = max(0.0, min(100.0, hum))
+                self._state = self._STATE_IDLE
+                self._last_cycle_ms = now_ms
+                return True
+            return False
+
+        return False
+
+    def is_ready(self):
+        return self._temp_c is not None and self._hum_rh is not None
+
+    def get_temp(self):
+        return self._temp_c
+
+    def get_humidity(self):
+        return self._hum_rh
+
+    def get_raw(self):
+        return {"temp_raw": self._raw_temp, "humidity_raw": self._raw_hum}
+
+    def get_all(self):
+        return {"temp_c": self._temp_c, "humidity_rh": self._hum_rh}
+
+
+class MPU6050:
+    """Ovladac pro 6osy gyroskop a akcelerometr MPU-6050."""
+
+    _REG_PWR_MGMT_1 = 0x6B
+    _REG_CONFIG = 0x1A
+    _REG_GYRO_CFG = 0x1B
+    _REG_ACCEL_CFG = 0x1C
+    _REG_DATA_START = 0x3B
+
+    # Vychozi rozsahy: +-2g (16384 LSB/g), +-250 deg/s (131 LSB/(deg/s))
+    _ACCEL_SCALE = 16384.0
+    _GYRO_SCALE = 131.0
+
+    def __init__(self, i2c, addr=cfg.MPU6050_ADDR, poll_period_ms=cfg.MPU6050_POLL_PERIOD_MS):
+        self._i2c = i2c
+        self._addr = addr
+        self._poll_period_ms = poll_period_ms
+        self._last_poll_ms = time.ticks_add(time.ticks_ms(), -poll_period_ms)
+
+        self._buf = bytearray(14)
+        self._raw = (0, 0, 0, 0, 0, 0, 0)
+        self._gyro_offset = [0.0, 0.0, 0.0]
+
+        self._accel = (0.0, 0.0, 0.0)
+        self._gyro = (0.0, 0.0, 0.0)
+        self._temp_c = 0.0
+
+        # Probuzeni ze sleep rezimu + DLPF ~44 Hz + zakladni rozsahy
+        self._i2c.writeto_mem(self._addr, self._REG_PWR_MGMT_1, b"\x00")
+        self._i2c.writeto_mem(self._addr, self._REG_CONFIG, b"\x03")
+        self._i2c.writeto_mem(self._addr, self._REG_GYRO_CFG, b"\x00")
+        self._i2c.writeto_mem(self._addr, self._REG_ACCEL_CFG, b"\x00")
+
+    def _read_burst(self):
+        self._i2c.readfrom_mem_into(self._addr, self._REG_DATA_START, self._buf)
+        ax, ay, az, temp, gx, gy, gz = struct.unpack(">hhhhhhh", self._buf)
+        self._raw = (ax, ay, az, temp, gx, gy, gz)
+
+        self._accel = (
+            ax / self._ACCEL_SCALE,
+            ay / self._ACCEL_SCALE,
+            az / self._ACCEL_SCALE,
+        )
+        self._temp_c = (temp / 340.0) + 36.53
+        self._gyro = (
+            (gx / self._GYRO_SCALE) - self._gyro_offset[0],
+            (gy / self._GYRO_SCALE) - self._gyro_offset[1],
+            (gz / self._GYRO_SCALE) - self._gyro_offset[2],
+        )
+
+    def calibrate_gyro(self, samples=100):
+        """Vypocte klidovy offset gyroskopu (volat pri startu v klidu)."""
+        sx = sy = sz = 0.0
+        for _ in range(samples):
+            self._i2c.readfrom_mem_into(self._addr, self._REG_DATA_START, self._buf)
+            _, _, _, _, gx, gy, gz = struct.unpack(">hhhhhhh", self._buf)
+            sx += gx / self._GYRO_SCALE
+            sy += gy / self._GYRO_SCALE
+            sz += gz / self._GYRO_SCALE
+            time.sleep_ms(2)
+        self._gyro_offset = [sx / samples, sy / samples, sz / samples]
+
+    def update(self, now_ms):
+        """Vycita data v nastavene periode. Vraci True pri nove vzorkovane hodnote."""
+        if time.ticks_diff(now_ms, self._last_poll_ms) >= self._poll_period_ms:
+            self._last_poll_ms = now_ms
+            self._read_burst()
+            return True
+        return False
+
+    def get_accel(self):
+        return self._accel
+
+    def get_gyro(self):
+        return self._gyro
+
+    def get_temp(self):
+        return self._temp_c
+
+    def get_raw(self):
+        ax, ay, az, temp, gx, gy, gz = self._raw
+        return {
+            "accel_raw": (ax, ay, az),
+            "gyro_raw": (gx, gy, gz),
+            "temp_raw": temp,
+        }
+
+    def get_all(self):
+        return {
+            "accel_g": self._accel,
+            "gyro_dps": self._gyro,
+            "temp_c": self._temp_c,
+        }
+
+
+class QMC5883P:
+    """Ovladac pro 3osy magnetometr QMC5883P (adresa 0x2C)."""
+
+    _REG_DATA_START = 0x01
+    _REG_STATUS = 0x09
+    _REG_CTRL_1 = 0x0A
+    _REG_CTRL_2 = 0x0B
+    _REG_SIGN = 0x29
+
+    # Rozsah +-8G -> 3750 LSB/Gauss (= 37.5 LSB/uT)
+    _LSB_PER_UT = 37.5
+
+    def __init__(self, i2c, addr=cfg.QMC5883P_ADDR, poll_period_ms=cfg.QMC5883P_POLL_PERIOD_MS):
+        self._i2c = i2c
+        self._addr = addr
+        self._poll_period_ms = poll_period_ms
+        self._last_poll_ms = time.ticks_add(time.ticks_ms(), -poll_period_ms)
+
+        self._buf = bytearray(6)
+        self._status_buf = bytearray(1)
+        self._raw = (0, 0, 0)
+        self._mag_ut = (0.0, 0.0, 0.0)
+
+        # Inicializace QMC5883P: definice os, rozsah +-8G, kontinualni rezim 50 Hz
+        self._i2c.writeto_mem(self._addr, self._REG_SIGN, b"\x06")
+        self._i2c.writeto_mem(self._addr, self._REG_CTRL_2, b"\x08")
+        self._i2c.writeto_mem(self._addr, self._REG_CTRL_1, b"\x05")
+
+    def update(self, now_ms):
+        """Zkontroluje DRDY a vycte magneticke pole v uT. Vraci True pri novych datech."""
+        if time.ticks_diff(now_ms, self._last_poll_ms) < self._poll_period_ms:
+            return False
+
+        self._last_poll_ms = now_ms
+        self._i2c.readfrom_mem_into(self._addr, self._REG_STATUS, self._status_buf)
+        if not (self._status_buf[0] & 0x01):
+            return False
+
+        self._i2c.readfrom_mem_into(self._addr, self._REG_DATA_START, self._buf)
+        mx, my, mz = struct.unpack("<hhh", self._buf)
+        self._raw = (mx, my, mz)
+        self._mag_ut = (
+            mx / self._LSB_PER_UT,
+            my / self._LSB_PER_UT,
+            mz / self._LSB_PER_UT,
+        )
+        return True
+
+    def get_mag(self):
+        return self._mag_ut
+
+    def get_raw(self):
+        return self._raw
+
+    def get_all(self):
+        return {"mag_ut": self._mag_ut}
+
+class GPS_NEO6M:
+    """Neblokujici UART ovladac a NMEA parser (GGA/RMC) pro GPS NEO-6M."""
+
+    def __init__(self, uart):
+        self._uart = uart
+        self._rx_buf = bytearray()
+        self._last_raw = ""
+
+        self._has_fix = False
+        self._lat = None
+        self._lon = None
+        self._alt_m = None
+        self._speed_kmh = None
+        self._course_deg = None
+        self._satellites = 0
+        self._utc_time = None
+        self._utc_date = None
+
+    @staticmethod
+    def _verify_checksum(sentence):
+        if not sentence.startswith("$") or "*" not in sentence:
+            return False
+        body, chk = sentence[1:].split("*", 1)
+        if len(chk) < 2:
+            return False
+        calc = 0
+        for ch in body:
+            calc ^= ord(ch)
+        try:
+            return calc == int(chk[:2], 16)
+        except ValueError:
+            return False
+
+    @staticmethod
+    def _nmea_to_deg(val_str, hemi):
+        if not val_str or not hemi:
+            return None
+        dot = val_str.find(".")
+        if dot < 3:
+            return None
+        deg = int(val_str[:dot - 2])
+        mins = float(val_str[dot - 2:])
+        res = deg + (mins / 60.0)
+        if hemi in ("S", "W"):
+            res = -res
+        return res
+
+    def _parse_sentence(self, line):
+        if not self._verify_checksum(line):
+            return False
+
+        self._last_raw = line
+        parts = line.split("*")[0].split(",")
+        msg_type = parts[0][3:]  # napr. GGA nebo RMC (funguje pro GP i GN)
+
+        if msg_type == "GGA" and len(parts) >= 10:
+            self._utc_time = parts[1] or self._utc_time
+            fix_q = int(parts[6]) if parts[6].isdigit() else 0
+            self._has_fix = fix_q > 0
+            self._satellites = int(parts[7]) if parts[7].isdigit() else 0
+            if self._has_fix:
+                self._lat = self._nmea_to_deg(parts[2], parts[3])
+                self._lon = self._nmea_to_deg(parts[4], parts[5])
+                if parts[9]:
+                    self._alt_m = float(parts[9])
+            return True
+
+        if msg_type == "RMC" and len(parts) >= 10:
+            self._utc_time = parts[1] or self._utc_time
+            self._utc_date = parts[9] or self._utc_date
+            self._has_fix = (parts[2] == "A")
+            if self._has_fix:
+                self._lat = self._nmea_to_deg(parts[3], parts[4])
+                self._lon = self._nmea_to_deg(parts[5], parts[6])
+                if parts[7]:
+                    self._speed_kmh = float(parts[7]) * 1.852
+                if parts[8]:
+                    self._course_deg = float(parts[8])
+            return True
+
+        return False
+
+    def update(self, now_ms=None):
+        """Precte dostupne znaky z UARTu. Vraci True, pokud byla naparsovana nova veta."""
+        updated = False
+        while self._uart.any():
+            data = self._uart.read(self._uart.any())
+            if not data:
+                break
+            for b in data:
+                if b == 10:  # '\n'
+                    try:
+                        line = self._rx_buf.decode("ascii").strip()
+                    except UnicodeError:
+                        line = ""
+                    self._rx_buf = bytearray()
+                    if line and self._parse_sentence(line):
+                        updated = True
+                elif b != 13:  # ignoruj '\r'
+                    if len(self._rx_buf) < 128:
+                        self._rx_buf.append(b)
+                    else:
+                        self._rx_buf = bytearray()
+        return updated
+
+    def has_fix(self):
+        return self._has_fix
+
+    def get_position(self):
+        return (self._lat, self._lon, self._alt_m)
+
+    def get_speed(self):
+        return self._speed_kmh
+
+    def get_time(self):
+        return (self._utc_date, self._utc_time)
+
+    def get_raw_sentence(self):
+        return self._last_raw
+
+    def get_all(self):
+        return {
+            "has_fix": self._has_fix,
+            "lat": self._lat,
+            "lon": self._lon,
+            "alt_m": self._alt_m,
+            "speed_kmh": self._speed_kmh,
+            "course_deg": self._course_deg,
+            "satellites": self._satellites,
+            "utc_time": self._utc_time,
+            "utc_date": self._utc_date,
+        }

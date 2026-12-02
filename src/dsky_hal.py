@@ -1,13 +1,24 @@
 """
 dsky_hal.py — Hlavni fasada HAL pro Apollo DSKY (RPi Pico 2 W).
 Vlastni SPI rozhrani, 240bitovy buffer, Latch, 3x PWM pro OE okruhy,
-vsechny registry, alarmy, podsviceni klavesnice a KeypadMatrix.
+vsechny registry, alarmy, podsviceni klavesnice, KeypadMatrix,
+vestavenou LED a senzory (HTU21D, MPU6050, QMC5883P, GPS NEO-6M).
 """
 
 import time
-from machine import Pin, SPI, PWM
+from machine import Pin, SPI, PWM, I2C, UART
 import hw_config as cfg
-from dsky_elements import Segment, Digit, ControlRegister, DataRegister
+from dsky_elements import (
+    Segment,
+    Digit,
+    ControlRegister,
+    DataRegister,
+    OnboardLED,
+    HTU21D,
+    MPU6050,
+    QMC5883P,
+    GPS_NEO6M,
+)
 from dsky_keypad import KeypadMatrix
 
 
@@ -19,6 +30,8 @@ class DSKY_HAL:
         spi_baudrate=cfg.SPI_BAUDRATE,
         pwm_freq=cfg.PWM_FREQ_HZ,
         oe_active_low=cfg.OE_ACTIVE_LOW,
+        i2c_freq=cfg.I2C_FREQ,
+        gps_baudrate=cfg.GPS_BAUDRATE,
     ):
         self._oe_active_low = bool(oe_active_low)
 
@@ -47,6 +60,9 @@ class DSKY_HAL:
             self._brightness[channel] = cfg.DEFAULT_BRIGHTNESS_PERCENT
             self.set_brightness(channel, cfg.DEFAULT_BRIGHTNESS_PERCENT)
 
+        # Vestavena LED na RPi Pico 2 W
+        self.led = OnboardLED()
+
         # Vytvoreni vsech logickych objektu z hw_config.py
         self.comp_acty = Segment("COMP ACTY", cfg.COMP_ACTY_BITS, self._set_bits)
 
@@ -73,11 +89,53 @@ class DSKY_HAL:
         # Matice tlacitek
         self.keypad = KeypadMatrix()
 
+        # Sdilena I2C sbernice a senzory
+        self._i2c = I2C(
+            cfg.I2C_ID,
+            sda=Pin(cfg.PIN_I2C_SDA),
+            scl=Pin(cfg.PIN_I2C_SCL),
+            freq=int(i2c_freq),
+        )
+        self.htu = None
+        self.mpu = None
+        self.mag = None
+        self.init_i2c_sensors()
+
+        # UART a GPS modul
+        self._uart = UART(
+            cfg.UART_ID,
+            baudrate=int(gps_baudrate),
+            tx=Pin(cfg.PIN_UART_TX),
+            rx=Pin(cfg.PIN_UART_RX),
+            rxbuf=cfg.GPS_RX_BUF_SIZE,
+        )
+        self.gps = GPS_NEO6M(self._uart)
+
         # Casovac pro automaticke ukonceni lamp_test (volitelne)
         self._lamp_test_end_ms = None
 
         # Prvni zapis cisteho (zhasnuteho) stavu do posuvneho registru
         self._flush_spi()
+
+    # -------------------------------------------------------------------------
+    # Inicializace a sprava I2C senzoru
+    # -------------------------------------------------------------------------
+    def _try_init_i2c_sensor(self, sensor_cls):
+        """Bezpecne inicializuje I2C senzor; pokud neni pripojen, vrati None."""
+        try:
+            return sensor_cls(self._i2c)
+        except OSError:
+            return None
+
+    def init_i2c_sensors(self):
+        """Inicializuje (nebo znovu inicializuje) vsechny I2C senzory na sbernici."""
+        self.htu = self._try_init_i2c_sensor(HTU21D)
+        self.mpu = self._try_init_i2c_sensor(MPU6050)
+        self.mag = self._try_init_i2c_sensor(QMC5883P)
+
+    def scan_i2c(self):
+        """Vrati seznam detekovanych I2C adres na sbernici (uzitecne pro ladeni)."""
+        return self._i2c.scan()
 
     # -------------------------------------------------------------------------
     # Konstrukce registru z mapy
@@ -145,11 +203,13 @@ class DSKY_HAL:
     # -------------------------------------------------------------------------
     def update(self):
         """Volejte v kazdem pruchodu hlavni smycky.
-        Skenuje klavesnici, aktualizuje blikani/casovace a pri zmene odesle data po SPI.
+        Skenuje klavesnici, aktualizuje blikani/casovace, vycita senzory a GPS,
+        a pri zmene displeje odesle data po SPI.
         """
         now_ms = time.ticks_ms()
 
         self.keypad.scan(now_ms)
+        self.led.update(now_ms)
 
         if self._lamp_test_end_ms is not None:
             if time.ticks_diff(now_ms, self._lamp_test_end_ms) >= cfg.TIME_ZERO_MS:
@@ -166,6 +226,28 @@ class DSKY_HAL:
 
         for led in self.key_leds.values():
             led.update(now_ms)
+
+        # Neblokujici aktualizace I2C senzoru (odolna proti vypadku vodice)
+        if self.htu is not None:
+            try:
+                self.htu.update(now_ms)
+            except OSError:
+                pass
+
+        if self.mpu is not None:
+            try:
+                self.mpu.update(now_ms)
+            except OSError:
+                pass
+
+        if self.mag is not None:
+            try:
+                self.mag.update(now_ms)
+            except OSError:
+                pass
+
+        # Neblokujici cteni NMEA vet z GPS
+        self.gps.update(now_ms)
 
         if self._dirty:
             self._flush_spi()
@@ -207,8 +289,9 @@ class DSKY_HAL:
             led.set(state)
 
     def clear_all(self):
-        """Zhasne cely panel (registry, alarmy, COMP ACTY, klavesnici) a zrusi casovace."""
+        """Zhasne cely panel (registry, alarmy, COMP ACTY, klavesnici, LED) a zrusi casovace."""
         self._lamp_test_end_ms = None
+        self.led.off()
         self.comp_acty.off()
         for reg in self._registers:
             reg.clear(keep_indicator=False)
@@ -218,6 +301,7 @@ class DSKY_HAL:
 
     def lamp_test(self, duration_ms=cfg.DEFAULT_LAMP_TEST_MS):
         """Rozsviti cely panel pro V35 Lamp Test. Po duration_ms panel zhasne (None = bez limitu)."""
+        self.led.on()
         self.comp_acty.on()
         for reg in self._registers:
             reg.test()

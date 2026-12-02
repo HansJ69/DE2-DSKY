@@ -247,3 +247,25 @@ PIN_I2C_SDA = 4                 # GP4
 PIN_I2C_SCL = 5                 # GP5
 PIN_UART_TX = 0                 # GP0
 PIN_UART_RX = 1                 # GP1
+
+# --- I2C sbernice ---
+I2C_ID = 0
+I2C_FREQ = 400_000
+
+# HTU21D (teplota + vlhkost)
+HTU21D_ADDR = 0x40
+HTU21D_POLL_PERIOD_MS = 1000
+HTU21D_MEAS_TIME_MS = 55        # bezpecna rezerva pro 14bit/12bit prevod
+
+# MPU-6050 (gyroskop + akcelerometr)
+MPU6050_ADDR = 0x68
+MPU6050_POLL_PERIOD_MS = 20     # 50 Hz
+
+# QMC5883P (3osy magnetometr)
+QMC5883P_ADDR = 0x2C
+QMC5883P_POLL_PERIOD_MS = 50    # 20 Hz
+
+# --- UART (GPS NEO-6M) ---
+UART_ID = 0
+GPS_BAUDRATE = 9600
+GPS_RX_BUF_SIZE = 256
