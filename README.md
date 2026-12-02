@@ -5,7 +5,8 @@
 ## O DSKY
 
 **DSKY** (Display and Keyboard) bylo uživatelské rozhraní palubního počítače **Apollo Guidance Computer (AGC)**, vyvinutého v MIT Instrumentation Laboratory. Prostřednictvím DSKY komunikovali astronauti s počítačem během letů na Měsíc.
-
+![Originální DSKY z programu Apollo](pictures/dsky_interface.png)
+*Originální DSKY z programu Apollo*
 ### Co DSKY umožňovalo
 
 - zadávat příkazy a data do počítače,
@@ -26,6 +27,9 @@ Příklad: `VERB 16 NOUN 36` znamená "průběžně zobrazuj čas počítače".
 ### Displej a kontrolky
 
 Údaje se zobrazovaly na elektroluminiscenčním displeji, který ukazoval číselné hodnoty ve třech řádcích (registry R1, R2, R3) a kódy programu, VERB a NOUN. Součástí panelu byla také sada stavových kontrolek, například:
+
+![Popis prvků rozhraní DSKY](pictures/dsky_interface_diagram.png)
+*Popis prvků originálního DSKY*
 
 - `COMP ACTY` (počítač právě pracuje),
 - `PROG` (chyba programu),
@@ -69,23 +73,79 @@ Aby se ušetřily piny Pica, je většina periferií řízena **multiplexně**:
 
 ### Kusovník (BOM)
 
-| Součástka | Funkce v obvodu | Počet | Odkaz / Datasheet |
-| :--- | :--- | :--- | :--- |
-| **Raspberry Pi Pico (RP2040)** | Hlavní řídicí mikrokontrolér (skenování matice 5×4, řízení shift registrů, 3× PWM pro jas LED, I2C a UART komunikace) | 1 ks | [Raspberry Pi Pico Datasheet (PDF)](https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf) |
-| **SCT2024CSTG** | 16kanálový LED driver (posuvný registr s konstantním proudem a pinem `OE` pro PWM stmívání samostatných větví) | X ks *(min. 3 ks)* | [SCT2024 Datasheet (AllDatasheet)](https://www.alldatasheet.com/view.jsp?Searchword=SCT2024) |
-| **Keychron K Pro Switch Mint** | Mechanické spínače pro uživatelskou klávesnici zapojenou v matici 5×4 | 20 ks *(1 balení = 110 ks)* | [Alza – Keychron K Pro Switch Mint](https://www.alza.cz/keychron-k-pro-switch-mint-110-pcs-d12749940.htm) |
-| **LED diody (displej, alarmy, tlačítka)** | Optická indikace, segmenty displeje a podsvícení kláves | *k doplnění* | *Doplnit dle konkrétních typů* |
-| **Step-down modul s LM2596** | Spínaný snižující DC-DC měnič z 20 V (z PD triggeru) na 5 V pro napájení elektroniky a LED | 2–3 ks *(dle odběru)* | [Drátek – Modul LM2596](https://dratek.cz/arduino-platforma/1303-stepdown-nastavitelny-menic-s-lm2596-dc-dc.html) / [TI LM2596 Datasheet (PDF)](https://www.ti.com/lit/ds/symlink/lm2596.pdf) |
-| **USB-C PD Trigger Board (20 V)** | Vyjednání 20V napájecího profilu z powerbanky přes USB-C Power Delivery | 1 ks | [HUSB238 / PD Trigger reference](https://www.alldatasheet.com/view.jsp?Searchword=HUSB238) |
-| **QMC5883P (modul)** | 3osý magnetometr (digitální kompas), připojený na sběrnici I2C | 1 ks | [QMC5883P Datasheet (AllDatasheet)](https://www.alldatasheet.com/view.jsp?Searchword=QMC5883P) |
-| **MPU-6050 (modul)** | 6osý inerciální senzor (3osý akcelerometr + 3osý gyroskop) na sběrnici I2C | 1 ks | [MPU-6050 Datasheet (TDK InvenSense)](https://invensense.tdk.com/wp-content/uploads/2015/02/MPU-6000-Datasheet1.pdf) |
-| **GY-213V-TU21D (čip HTU21D)** | Senzor teploty a relativní vlhkosti na sběrnici I2C | 1 ks | [HTU21D Datasheet (AllDatasheet)](https://www.alldatasheet.com/view.jsp?Searchword=HTU21D) |
-| **GY-NEO6MV2 (čip u-blox NEO-6M)** | GPS přijímač komunikující přes TTL sériovou linku (UART) | 1 ks | [u-blox NEO-6 Datasheet (AllDatasheet)](https://www.alldatasheet.com/view.jsp?Searchword=NEO-6M) |
+| Kategorie | Hodnota / Typ | Pouzdro / Footprint | DSKY | LK | MB | Celkem | Reference & Poznámky | Odkaz / Datasheet |
+|---|---|---|---:|---:|---:|---:|---|---|
+| LED (SMD) | LED 0805 Studená bílá (Cold White) | 0805 (2012 Metric) | 188 | 0 | 0 | 188 | DSKY: D3–D190 | – |
+| LED (SMD) | LED 0805 Teplá bílá (Warm White) | 0805 (2012 Metric) | 0 | 14 | 0 | 14 | LK: D1–D14 (výstražné kontrolky) | – |
+| LED (THT) | LED 3mm / 5mm Studená bílá (Cold White) | THT (pro spínače Cherry MX) | 0 | 19 | 0 | 19 | LK: podsvícení SW1–SW19 | – |
+| Spínač | Cherry MX (1.00u s otvorem pro LED) | CherryMX_1.00u_LED | 0 | 19 | 0 | 19 | LK: SW1–SW19 | [Alza – Keychron K Pro Switch Mint](https://www.alza.cz/keychron-k-pro-switch-mint-110-pcs-d12749940.htm) |
+| IO (Driver) | SCT2024CSSG | SSOP-24 | 12 | 3 | 0 | 15 | DSKY: IC1–IC12; LK: IC1–IC3 | [SCT2024 Datasheet (AllDatasheet)](https://www.alldatasheet.com/view.jsp?Searchword=SCT2024) |
+| Mikrokontrolér | Raspberry Pi Pico W | THT Modul | 0 | 0 | 1 | 1 | MB: A1 | [Raspberry Pi Pico Datasheet (PDF)](https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf) |
+| Napájení | DC/DC měnič LM2596 modul | DC_DC_LM2596_small | 0 | 1 | 0 | 1 | LK: U1 | [Drátek – Modul LM2596](https://dratek.cz/arduino-platforma/1303-stepdown-nastavitelny-menic-s-lm2596-dc-dc.html) / [TI LM2596 Datasheet (PDF)](https://www.ti.com/lit/ds/symlink/lm2596.pdf) |
+| Napájení | LD1117V33 (3.3V LDO) | TO-220-3 Vertical | 0 | 1 | 1 | 2 | LK: U2; MB: U1 | – |
+| Napájení | LM7805 (5V regulátor) | TO-220-3 Vertical | 0 | 0 | 1 | 1 | MB: U2 | – |
+| Dioda | SS24A (Schottky 40V 2A) | SMA (DO-214AC) | 0 | 0 | 1 | 1 | MB: D1 | – |
+| Kondenzátor | 4.7 µF (4u7) | 0805 (2012 Metric) | 12 | 3 | 0 | 15 | DSKY: C1–C12; LK: C1–C3 | – |
+| Rezistor | 33 Ω | 0805 (2012 Metric) | 0 | 0 | 5 | 5 | MB: R1–R5 | – |
+| Rezistor | 750 Ω | 0805 (2012 Metric) | 0 | 1 | 0 | 1 | LK: R1 | – |
+| Rezistor | 910 Ω | 0805 (2012 Metric) | 12 | 2 | 0 | 14 | DSKY: R1–R12; LK: R2, R3 | – |
+| Konektor | JST XH 1x04 pin (2.50 mm) | JST_XH_B4B-XH-A | 0 | 0 | 2 | 2 | MB: J7, J8 | – |
+| Konektor | JST XH 1x08 pin (2.50 mm) | JST_XH_B8B-XH-A | 0 | 1 | 1 | 2 | LK: J1; MB: J4 | – |
+| Konektor | JST XH 1x10 pin (2.50 mm) | JST_XH_B10B-XH-A | 1 | 0 | 1 | 2 | DSKY: J1; MB: J6 | – |
+| Konektor | JST XH 1x11 pin (2.50 mm) | JST_XH_B11B-XH-A | 0 | 1 | 1 | 2 | LK: J2; MB: J5 | – |
+| Svorkovnice | Phoenix Contact MCV 1,5/2-G-5.08 (1x02) | PhoenixContact 5.08 mm | 0 | 0 | 3 | 3 | MB: J1, J2, J3 | – |
+| Pin Header | PinHeader 1x07 pin (2.54 mm) | PinHeader_1x07_P2.54mm | 0 | 0 | 3 | 3 | MB: J9, J10, J11 | – |
+| **CELKEM SOUČÁSTEK** | | | **225** | **65** | **20** | **310** | | |
 
 ## Software
 
-- Jazyk / platforma: MicroPython
-- Knihovny: [doplnit]
+## Software
+
+- Jazyk / platforma: MicroPython na Raspberry Pi Pico 2 W
+- Knihovny: pouze vestavěné moduly MicroPythonu (`machine` – `Pin`, `SPI`, `PWM`; `time`), žádné externí závislosti
+
+### Architektura
+
+Firmware je rozdělen do vrstev. Zatím je hotová vrstva HAL, další dvě jsou navržené ve specifikaci (`apollo_dsky_operation_firmware_specification.md`).
+
+| Vrstva | Soubor | Úloha |
+|---|---|---|
+| Konfigurace | `hw_config.py` | Všechny piny, konstanty, bitové mapy posuvných registrů, font sedmisegmentovky a mapa klávesnice. Hardware se mění jen zde. |
+| Prvky displeje | `dsky_elements.py` | Třídy `Segment`, `Digit`, `ControlRegister` (PROG, VERB, NOUN) a `DataRegister` (R1–R3 se znaménkem). Obsahují neblokující blikání a časovače. |
+| Klávesnice | `dsky_keypad.py` | `KeypadMatrix` skenuje matici 4×5, filtruje zákmity (25 ms) a ukládá události `KEY_DOWN` / `KEY_UP` do FIFO fronty. |
+| Fasáda HAL | `dsky_hal.py` | Třída `DSKY_HAL` spojuje vše dohromady, řídí SPI a PWM a obsahuje lamp test. |
+| Ukázka | `example_hal.py` | Demo použití HAL a neblokující hlavní smyčky. |
+| UI stavový automat, dispatcher, programy | – | Zatím neimplementováno, viz specifikace. |
+
+### Princip činnosti HAL
+
+- **Displej a kontrolky:** 240bitový framebuffer (30 B) se po SPI0 posílá do řetězu posuvných registrů (LED driverů SCT2024) a potvrzuje se pulzem na pinu LATCH. Data se odesílají jen při změně (`_dirty` příznak).
+- **Jas:** tři nezávislé PWM kanály na pinech OE (`DISPLAY`, `ALARM`, `KEYBOARD`), jas 0–100 %.
+- **Neblokující běh:** hlavní smyčka volá `hal.update()`, který skenuje klávesnici, obsluhuje blikání a časovače a případně odešle buffer.
+- **Rozhraní:** `hal.r1.set_value(-361)`, `hal.alarms["OPR ERR"].blink()`, `hal.key_leds[key].on()`, `hal.get_key_events()`, `hal.lamp_test()`.
+
+### Piny
+
+| Funkce | Piny |
+|---|---|
+| SPI0 (SCK / MOSI) | GP2 / GP3 |
+| Latch | GP9 |
+| OE (displej / alarmy / klávesnice) | GP8 / GP7 / GP6 |
+| Řádky klávesnice | GP13, GP12, GP11, GP10 |
+| Sloupce klávesnice | GP14, GP15, GP16, GP18, GP17 |
+| I2C (SDA / SCL), rezerva pro čidla | GP4 / GP5 |
+| UART (TX / RX), rezerva | GP0 / GP1 |
+
+### Plánovaná část (dle specifikace)
+
+- Stavový automat UI: `IDLE`, `ENTER_VERB`, `ENTER_NOUN`, `ENTER_DATA_R1–R3`, `LAMP_TEST`, `ERROR`
+- Dispatcher příkazů `(verb, noun)` a registr verbů, nounů a programů
+- Standardní verby: V06, V16, V21, V22, V23, V25, V35, V37
+- Příklady programů: P00 (nečinnost), P10 (teploměr), P20 (kalkulačka)
+
+### Nahrání a spuštění
+
+- VScode
 
 ## Fotky / ukázka
 
