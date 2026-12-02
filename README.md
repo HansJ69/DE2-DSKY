@@ -5,7 +5,8 @@
 ## O DSKY
 
 **DSKY** (Display and Keyboard) bylo uživatelské rozhraní palubního počítače **Apollo Guidance Computer (AGC)**, vyvinutého v MIT Instrumentation Laboratory. Prostřednictvím DSKY komunikovali astronauti s počítačem během letů na Měsíc.
-
+![Originální DSKY z programu Apollo](pictures/dsky_interface.png)
+*Originální DSKY z programu Apollo*
 ### Co DSKY umožňovalo
 
 - zadávat příkazy a data do počítače,
@@ -26,6 +27,9 @@ Příklad: `VERB 16 NOUN 36` znamená "průběžně zobrazuj čas počítače".
 ### Displej a kontrolky
 
 Údaje se zobrazovaly na elektroluminiscenčním displeji, který ukazoval číselné hodnoty ve třech řádcích (registry R1, R2, R3) a kódy programu, VERB a NOUN. Součástí panelu byla také sada stavových kontrolek, například:
+
+![Popis prvků rozhraní DSKY](pictures/dsky_interface_diagram.png)
+*Popis prvků originálního DSKY*
 
 - `COMP ACTY` (počítač právě pracuje),
 - `PROG` (chyba programu),
@@ -95,8 +99,53 @@ Aby se ušetřily piny Pica, je většina periferií řízena **multiplexně**:
 
 ## Software
 
-- Jazyk / platforma: MicroPython
-- Knihovny: [doplnit]
+## Software
+
+- Jazyk / platforma: MicroPython na Raspberry Pi Pico 2 W
+- Knihovny: pouze vestavěné moduly MicroPythonu (`machine` – `Pin`, `SPI`, `PWM`; `time`), žádné externí závislosti
+
+### Architektura
+
+Firmware je rozdělen do vrstev. Zatím je hotová vrstva HAL, další dvě jsou navržené ve specifikaci (`apollo_dsky_operation_firmware_specification.md`).
+
+| Vrstva | Soubor | Úloha |
+|---|---|---|
+| Konfigurace | `hw_config.py` | Všechny piny, konstanty, bitové mapy posuvných registrů, font sedmisegmentovky a mapa klávesnice. Hardware se mění jen zde. |
+| Prvky displeje | `dsky_elements.py` | Třídy `Segment`, `Digit`, `ControlRegister` (PROG, VERB, NOUN) a `DataRegister` (R1–R3 se znaménkem). Obsahují neblokující blikání a časovače. |
+| Klávesnice | `dsky_keypad.py` | `KeypadMatrix` skenuje matici 4×5, filtruje zákmity (25 ms) a ukládá události `KEY_DOWN` / `KEY_UP` do FIFO fronty. |
+| Fasáda HAL | `dsky_hal.py` | Třída `DSKY_HAL` spojuje vše dohromady, řídí SPI a PWM a obsahuje lamp test. |
+| Ukázka | `example_hal.py` | Demo použití HAL a neblokující hlavní smyčky. |
+| UI stavový automat, dispatcher, programy | – | Zatím neimplementováno, viz specifikace. |
+
+### Princip činnosti HAL
+
+- **Displej a kontrolky:** 240bitový framebuffer (30 B) se po SPI0 posílá do řetězu posuvných registrů (LED driverů SCT2024) a potvrzuje se pulzem na pinu LATCH. Data se odesílají jen při změně (`_dirty` příznak).
+- **Jas:** tři nezávislé PWM kanály na pinech OE (`DISPLAY`, `ALARM`, `KEYBOARD`), jas 0–100 %.
+- **Neblokující běh:** hlavní smyčka volá `hal.update()`, který skenuje klávesnici, obsluhuje blikání a časovače a případně odešle buffer.
+- **Rozhraní:** `hal.r1.set_value(-361)`, `hal.alarms["OPR ERR"].blink()`, `hal.key_leds[key].on()`, `hal.get_key_events()`, `hal.lamp_test()`.
+
+### Piny
+
+| Funkce | Piny |
+|---|---|
+| SPI0 (SCK / MOSI) | GP2 / GP3 |
+| Latch | GP9 |
+| OE (displej / alarmy / klávesnice) | GP8 / GP7 / GP6 |
+| Řádky klávesnice | GP13, GP12, GP11, GP10 |
+| Sloupce klávesnice | GP14, GP15, GP16, GP18, GP17 |
+| I2C (SDA / SCL), rezerva pro čidla | GP4 / GP5 |
+| UART (TX / RX), rezerva | GP0 / GP1 |
+
+### Plánovaná část (dle specifikace)
+
+- Stavový automat UI: `IDLE`, `ENTER_VERB`, `ENTER_NOUN`, `ENTER_DATA_R1–R3`, `LAMP_TEST`, `ERROR`
+- Dispatcher příkazů `(verb, noun)` a registr verbů, nounů a programů
+- Standardní verby: V06, V16, V21, V22, V23, V25, V35, V37
+- Příklady programů: P00 (nečinnost), P10 (teploměr), P20 (kalkulačka)
+
+### Nahrání a spuštění
+
+- VScode
 
 ## Fotky / ukázka
 
