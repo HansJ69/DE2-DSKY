@@ -126,6 +126,9 @@ Firmware je rozdělen do vrstev. Zatím je hotová vrstva HAL, další dvě jsou
 
 ### Piny
 
+![Popis zapojení GPIO](pictures/raspberryPi_GPIO_assignment.png)
+*Popis prvků originálního DSKY*
+
 | Funkce | Piny |
 |---|---|
 | SPI0 (SCK / MOSI) | GP2 / GP3 |
