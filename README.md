@@ -69,18 +69,29 @@ Aby se ušetřily piny Pica, je většina periferií řízena **multiplexně**:
 
 ### Kusovník (BOM)
 
-| Součástka | Funkce v obvodu | Počet | Odkaz / Datasheet |
-| :--- | :--- | :--- | :--- |
-| **Raspberry Pi Pico (RP2040)** | Hlavní řídicí mikrokontrolér (skenování matice 5×4, řízení shift registrů, 3× PWM pro jas LED, I2C a UART komunikace) | 1 ks | [Raspberry Pi Pico Datasheet (PDF)](https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf) |
-| **SCT2024CSTG** | 16kanálový LED driver (posuvný registr s konstantním proudem a pinem `OE` pro PWM stmívání samostatných větví) | X ks *(min. 3 ks)* | [SCT2024 Datasheet (AllDatasheet)](https://www.alldatasheet.com/view.jsp?Searchword=SCT2024) |
-| **Keychron K Pro Switch Mint** | Mechanické spínače pro uživatelskou klávesnici zapojenou v matici 5×4 | 20 ks *(1 balení = 110 ks)* | [Alza – Keychron K Pro Switch Mint](https://www.alza.cz/keychron-k-pro-switch-mint-110-pcs-d12749940.htm) |
-| **LED diody (displej, alarmy, tlačítka)** | Optická indikace, segmenty displeje a podsvícení kláves | *k doplnění* | *Doplnit dle konkrétních typů* |
-| **Step-down modul s LM2596** | Spínaný snižující DC-DC měnič z 20 V (z PD triggeru) na 5 V pro napájení elektroniky a LED | 2–3 ks *(dle odběru)* | [Drátek – Modul LM2596](https://dratek.cz/arduino-platforma/1303-stepdown-nastavitelny-menic-s-lm2596-dc-dc.html) / [TI LM2596 Datasheet (PDF)](https://www.ti.com/lit/ds/symlink/lm2596.pdf) |
-| **USB-C PD Trigger Board (20 V)** | Vyjednání 20V napájecího profilu z powerbanky přes USB-C Power Delivery | 1 ks | [HUSB238 / PD Trigger reference](https://www.alldatasheet.com/view.jsp?Searchword=HUSB238) |
-| **QMC5883P (modul)** | 3osý magnetometr (digitální kompas), připojený na sběrnici I2C | 1 ks | [QMC5883P Datasheet (AllDatasheet)](https://www.alldatasheet.com/view.jsp?Searchword=QMC5883P) |
-| **MPU-6050 (modul)** | 6osý inerciální senzor (3osý akcelerometr + 3osý gyroskop) na sběrnici I2C | 1 ks | [MPU-6050 Datasheet (TDK InvenSense)](https://invensense.tdk.com/wp-content/uploads/2015/02/MPU-6000-Datasheet1.pdf) |
-| **GY-213V-TU21D (čip HTU21D)** | Senzor teploty a relativní vlhkosti na sběrnici I2C | 1 ks | [HTU21D Datasheet (AllDatasheet)](https://www.alldatasheet.com/view.jsp?Searchword=HTU21D) |
-| **GY-NEO6MV2 (čip u-blox NEO-6M)** | GPS přijímač komunikující přes TTL sériovou linku (UART) | 1 ks | [u-blox NEO-6 Datasheet (AllDatasheet)](https://www.alldatasheet.com/view.jsp?Searchword=NEO-6M) |
+| Kategorie | Hodnota / Typ | Pouzdro / Footprint | DSKY | LK | MB | Celkem | Reference & Poznámky | Odkaz / Datasheet |
+|---|---|---|---:|---:|---:|---:|---|---|
+| LED (SMD) | LED 0805 Studená bílá (Cold White) | 0805 (2012 Metric) | 188 | 0 | 0 | 188 | DSKY: D3–D190 | – |
+| LED (SMD) | LED 0805 Teplá bílá (Warm White) | 0805 (2012 Metric) | 0 | 14 | 0 | 14 | LK: D1–D14 (výstražné kontrolky) | – |
+| LED (THT) | LED 3mm / 5mm Studená bílá (Cold White) | THT (pro spínače Cherry MX) | 0 | 19 | 0 | 19 | LK: podsvícení SW1–SW19 | – |
+| Spínač | Cherry MX (1.00u s otvorem pro LED) | CherryMX_1.00u_LED | 0 | 19 | 0 | 19 | LK: SW1–SW19 | [Alza – Keychron K Pro Switch Mint](https://www.alza.cz/keychron-k-pro-switch-mint-110-pcs-d12749940.htm) |
+| IO (Driver) | SCT2024CSSG | SSOP-24 | 12 | 3 | 0 | 15 | DSKY: IC1–IC12; LK: IC1–IC3 | [SCT2024 Datasheet (AllDatasheet)](https://www.alldatasheet.com/view.jsp?Searchword=SCT2024) |
+| Mikrokontrolér | Raspberry Pi Pico W | THT Modul | 0 | 0 | 1 | 1 | MB: A1 | [Raspberry Pi Pico Datasheet (PDF)](https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf) |
+| Napájení | DC/DC měnič LM2596 modul | DC_DC_LM2596_small | 0 | 1 | 0 | 1 | LK: U1 | [Drátek – Modul LM2596](https://dratek.cz/arduino-platforma/1303-stepdown-nastavitelny-menic-s-lm2596-dc-dc.html) / [TI LM2596 Datasheet (PDF)](https://www.ti.com/lit/ds/symlink/lm2596.pdf) |
+| Napájení | LD1117V33 (3.3V LDO) | TO-220-3 Vertical | 0 | 1 | 1 | 2 | LK: U2; MB: U1 | – |
+| Napájení | LM7805 (5V regulátor) | TO-220-3 Vertical | 0 | 0 | 1 | 1 | MB: U2 | – |
+| Dioda | SS24A (Schottky 40V 2A) | SMA (DO-214AC) | 0 | 0 | 1 | 1 | MB: D1 | – |
+| Kondenzátor | 4.7 µF (4u7) | 0805 (2012 Metric) | 12 | 3 | 0 | 15 | DSKY: C1–C12; LK: C1–C3 | – |
+| Rezistor | 33 Ω | 0805 (2012 Metric) | 0 | 0 | 5 | 5 | MB: R1–R5 | – |
+| Rezistor | 750 Ω | 0805 (2012 Metric) | 0 | 1 | 0 | 1 | LK: R1 | – |
+| Rezistor | 910 Ω | 0805 (2012 Metric) | 12 | 2 | 0 | 14 | DSKY: R1–R12; LK: R2, R3 | – |
+| Konektor | JST XH 1x04 pin (2.50 mm) | JST_XH_B4B-XH-A | 0 | 0 | 2 | 2 | MB: J7, J8 | – |
+| Konektor | JST XH 1x08 pin (2.50 mm) | JST_XH_B8B-XH-A | 0 | 1 | 1 | 2 | LK: J1; MB: J4 | – |
+| Konektor | JST XH 1x10 pin (2.50 mm) | JST_XH_B10B-XH-A | 1 | 0 | 1 | 2 | DSKY: J1; MB: J6 | – |
+| Konektor | JST XH 1x11 pin (2.50 mm) | JST_XH_B11B-XH-A | 0 | 1 | 1 | 2 | LK: J2; MB: J5 | – |
+| Svorkovnice | Phoenix Contact MCV 1,5/2-G-5.08 (1x02) | PhoenixContact 5.08 mm | 0 | 0 | 3 | 3 | MB: J1, J2, J3 | – |
+| Pin Header | PinHeader 1x07 pin (2.54 mm) | PinHeader_1x07_P2.54mm | 0 | 0 | 3 | 3 | MB: J9, J10, J11 | – |
+| **CELKEM SOUČÁSTEK** | | | **225** | **65** | **20** | **310** | | |
 
 ## Software
 
