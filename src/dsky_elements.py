@@ -5,11 +5,8 @@ Segment -> Digit -> BaseRegister -> ControlRegister / DataRegister
 
 import time
 import hw_config as cfg
-
-
-import time
 from machine import Pin
-import hw_config as cfg
+import struct
 
 
 class TimedOutput:
@@ -491,11 +488,6 @@ class DataRegister(BaseRegister):
         if self.sign_minus.update(now_ms):
             changed = True
         return changed
-
-
-import struct
-import time
-import hw_config as cfg
 
 
 class HTU21D:

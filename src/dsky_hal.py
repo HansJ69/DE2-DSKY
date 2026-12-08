@@ -314,6 +314,45 @@ class DSKY_HAL:
         else:
             self._lamp_test_end_ms = None
 
+    def diag_bit_walk(self, step_ms=50, hold_all_ms=2000, accumulate=True):
+        """Diagnosticky blokujici test 240bitoveho posuvneho registru (ukradne hlavni smycku).
+        
+        Parametry:
+            step_ms (int): Cas v ms mezi jednotlivymi bity.
+            hold_all_ms (int): Cas v ms, po ktery zustane na konci rozsviceny cely registr.
+            accumulate (bool): 
+                True  -> postupne plneni (100..., 110..., 111... az vse sviti)
+                False -> bezici bod (100..., 010..., 001..., na konci se rozsviti vse)
+        """
+        total_bits = cfg.MAX_BIT_INDEX + 1
+
+        # 1. Vycisteni bufferu a fyzicky zapis do registru
+        for i in range(len(self._buffer)):
+            self._buffer[i] = cfg.BYTE_ZERO
+        self._flush_spi()
+
+        # 2. Postupne prochazeni vsech 240 bitu (od 0 do 239)
+        for bit_idx in range(total_bits):
+            if not accumulate and bit_idx > 0:
+                self._set_bits((bit_idx - 1,), False)
+
+            self._set_bits((bit_idx,), True)
+            self._flush_spi()
+            time.sleep_ms(int(step_ms))
+
+        # 3. Pokud sel bezici bod, na zaver rozsvitime vsechny bity najednou
+        if not accumulate:
+            self._set_bits(range(total_bits), True)
+            self._flush_spi()
+
+        # 4. Podrzeni plne rozsviceneho registru po zadanou dobu
+        if hold_all_ms > 0:
+            time.sleep_ms(int(hold_all_ms))
+
+        # 5. Uklid - navrat do cisteho stavu (odpovida logickemu stavu objektu)
+        self.clear_all()
+        self._flush_spi()
+
     # -------------------------------------------------------------------------
     # Pohodlny pristup k udalostem klavesnice
     # -------------------------------------------------------------------------

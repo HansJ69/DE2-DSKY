@@ -225,7 +225,7 @@ KEY_LEDS_MAP = {
 # 7. MATICE TLACITEK (4 radky x 5 sloupcu, dle hw_map.xlsx)
 # =============================================================================
 KEYPAD_ROW_PINS = (13, 12, 11, 10)          # Y0, Y1, Y2, Y3
-KEYPAD_COL_PINS = (14, 15, 16, 18, 17)      # X0, X1, X2, X3, X4
+KEYPAD_COL_PINS = (15, 14, 16, 18, 17)      # X0, X1, X2, X3, X4
 
 KEYPAD_ACTIVE_LOW = True        # True = sloupce maji PULL_UP, aktivni radek jde do LOW
 KEYPAD_DEBOUNCE_MS = 25         # cas potlaceni zakmitu v ms
