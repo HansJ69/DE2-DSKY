@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apollo DSKY</title>
+<style>
+  :root {
+    --panel: #2b2e30;
+    --bezel: #181a1b;
+    --seg-off: #17241a;
+    --seg-on: #39ff5a;
+    --alarm-off: #26282a;
+    --alarm-txt-off: #4a4d50;
+    --alarm-w: #f2f2e8;
+    --alarm-y: #ffcc00;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  body {
+    margin: 0; padding: 16px; background: #111; color: #ddd;
+    font-family: Arial, Helvetica, sans-serif;
+    display: flex; justify-content: center;
+  }
+  .dsky {
+    background: var(--panel); border: 4px solid #444; border-radius: 10px;
+    padding: 18px; width: 640px; max-width: 100%;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.7);
+  }
+  .top { display: grid; grid-template-columns: 1fr 1.15fr; gap: 16px; margin-bottom: 18px; }
+  .box {
+    background: var(--bezel); border: 2px solid #3c4043; border-radius: 6px; padding: 12px;
+  }
+  /* Alarmy */
+  .alarms { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: 100%; }
+  .alarm {
+    background: var(--alarm-off); color: var(--alarm-txt-off);
+    border: 1px solid #333; border-radius: 3px;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    font-size: 12px; font-weight: bold; padding: 6px 4px; min-height: 40px;
+    transition: background 0.06s, color 0.06s;
+  }
+  .alarm.on.w { background: var(--alarm-w); color: #111; box-shadow: 0 0 10px #fff; }
+  .alarm.on.y { background: var(--alarm-y); color: #111; box-shadow: 0 0 12px var(--alarm-y); }
+
+  /* Displej */
+  .disp-top { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .comp-acty {
+    background: #142216; color: #244028; border: 2px solid #2b3a2d; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    font-weight: bold; font-size: 16px; letter-spacing: 1px;
+  }
+  .comp-acty.on { background: var(--seg-on); color: #09200c; box-shadow: 0 0 14px var(--seg-on); }
+
+  .ctrl-reg { display: flex; flex-direction: column; align-items: center; }
+  .reg-lbl {
+    width: 100%; text-align: center; font-size: 11px; font-weight: bold;
+    padding: 2px 0; margin-bottom: 4px; border-radius: 2px;
+    background: #142216; color: #2a472e; letter-spacing: 1px;
+  }
+  .reg-lbl.on { background: var(--seg-on); color: #081c0a; box-shadow: 0 0 8px var(--seg-on); }
+
+  .digits-row { display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .data-reg { border-top: 2px solid #223325; padding-top: 6px; margin-top: 6px; }
+  .data-reg.line-on { border-top-color: var(--seg-on); box-shadow: 0 -2px 6px -2px var(--seg-on); }
+
+  svg.digit { width: 32px; height: 54px; }
+  svg.digit .seg { fill: var(--seg-off); }
+  svg.digit .seg.on { fill: var(--seg-on); filter: drop-shadow(0 0 3px var(--seg-on)); }
+
+  svg.sign { width: 22px; height: 54px; }
+  svg.sign .seg { fill: var(--seg-off); }
+  svg.sign .seg.on { fill: var(--seg-on); filter: drop-shadow(0 0 3px var(--seg-on)); }
+
+  /* Klavesnice */
+  .keypad {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px;
+    background: #1d1f21; padding: 12px; border-radius: 6px; border: 2px solid #3c4043;
+  }
+  .key {
+    background: #101112; color: #eee; border: 2px solid #444; border-radius: 5px;
+    height: 54px; font-size: 14px; font-weight: bold; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    box-shadow: 0 3px 0 #000;
+  }
+  .key:active, .key.pressed { transform: translateY(2px); box-shadow: 0 1px 0 #000; background: #26292c; }
+  .status { text-align: right; font-size: 11px; color: #777; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="dsky">
+  <div class="top">
+    <div class="box">
+      <div class="alarms" id="alarms"></div>
+    </div>
+    <div class="box">
+      <div class="disp-top">
+        <div class="comp-acty" id="comp_acty">COMP<br>ACTY</div>
+        <div class="ctrl-reg">
+          <div class="reg-lbl" id="lbl_prog">PROG</div>
+          <div class="digits-row" id="reg_prog"></div>
+        </div>
+        <div class="ctrl-reg">
+          <div class="reg-lbl" id="lbl_verb">VERB</div>
+          <div class="digits-row" id="reg_verb"></div>
+        </div>
+        <div class="ctrl-reg">
+          <div class="reg-lbl" id="lbl_noun">NOUN</div>
+          <div class="digits-row" id="reg_noun"></div>
+        </div>
+      </div>
+      <div class="data-reg" id="wrap_r1"><div class="digits-row" id="reg_r1"></div></div>
+      <div class="data-reg" id="wrap_r2"><div class="digits-row" id="reg_r2"></div></div>
+      <div class="data-reg" id="wrap_r3"><div class="digits-row" id="reg_r3"></div></div>
+    </div>
+  </div>
+
+  <div class="keypad" id="keypad"></div>
+  <div class="status" id="status">Připojování...</div>
+</div>
+
+<script>
+const ALARMS_LAYOUT = [
+  ["UPLINK ACTY", "w"], ["TEMP", "y"],
+  ["NO ATT", "w"],      ["GIMBAL LOCK", "y"],
+  ["STBY", "w"],        ["PROG", "y"],
+  ["KEY REL", "w"],     ["RESTART", "y"],
+  ["OPR ERR", "w"],     ["TRACKER", "y"],
+  ["PRIO DISP", "w"],   ["ALT", "y"],
+  ["NO DAP", "w"],      ["VEL", "y"]
+];
+
+const KEYPAD_LAYOUT = [
+  [null, "+", "7", "8", "9", "CLR", null],
+  ["VERB", "-", "4", "5", "6", "PRO", "ENTR"],
+  ["NOUN", "0", "1", "2", "3", "KEY REL", "RSET"]
+];
+
+function createDigitSVG() {
+  return `<svg class="digit" viewBox="0 0 36 60">
+    <polygon class="seg s0" points="6,4 30,4 26,9 10,9"/>
+    <polygon class="seg s1" points="31,6 31,28 26,25 26,10"/>
+    <polygon class="seg s2" points="31,32 31,54 26,50 26,35"/>
+    <polygon class="seg s3" points="6,56 30,56 26,51 10,51"/>
+    <polygon class="seg s4" points="5,32 5,54 10,50 10,35"/>
+    <polygon class="seg s5" points="5,6 5,28 10,25 10,10"/>
+    <polygon class="seg s6" points="7,30 10,26 26,26 29,30 26,34 10,34"/>
+  </svg>`;
+}
+
+function createSignSVG() {
+  return `<svg class="sign" viewBox="0 0 24 60">
+    <rect class="seg sp" x="10" y="16" width="4" height="28"/>
+    <rect class="seg sm" x="3" y="28" width="18" height="4"/>
+  </svg>`;
+}
+
+// Inicializace alarmu
+const alarmsEl = document.getElementById("alarms");
+const alarmEls = {};
+ALARMS_LAYOUT.forEach(([name, color]) => {
+  const div = document.createElement("div");
+  div.className = "alarm " + color;
+  div.textContent = name;
+  alarmsEl.appendChild(div);
+  alarmEls[name] = div;
+});
+
+// Inicializace registru
+function initReg(id, count, hasSign) {
+  const el = document.getElementById(id);
+  let html = hasSign ? createSignSVG() : "";
+  for (let i = 0; i < count; i++) html += createDigitSVG();
+  el.innerHTML = html;
+}
+initReg("reg_prog", 2, false);
+initReg("reg_verb", 2, false);
+initReg("reg_noun", 2, false);
+initReg("reg_r1", 5, true);
+initReg("reg_r2", 5, true);
+initReg("reg_r3", 5, true);
+
+// Inicializace klavesnice
+const kpEl = document.getElementById("keypad");
+KEYPAD_LAYOUT.flat().forEach(key => {
+  if (!key) {
+    kpEl.appendChild(document.createElement("div"));
+    return;
+  }
+  const btn = document.createElement("button");
+  btn.className = "key";
+  btn.textContent = key;
+  btn.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    btn.classList.add("pressed");
+    sendKey(key);
+  });
+  const release = () => btn.classList.remove("pressed");
+  btn.addEventListener("pointerup", release);
+  btn.addEventListener("pointerleave", release);
+  kpEl.appendChild(btn);
+});
+
+const keyQueue = [];
+let keySending = false;
+
+function sendKey(key) {
+  keyQueue.push(key);
+  flushKeyQueue();
+}
+
+async function flushKeyQueue() {
+  if (keySending) return;
+  keySending = true;
+  while (keyQueue.length > 0) {
+    const k = keyQueue[0];
+    try {
+      const res = await fetch("/api/key?k=" + encodeURIComponent(k), {
+        method: "POST"
+      });
+      if (res.ok) {
+        keyQueue.shift();
+      } else {
+        await new Promise(r => setTimeout(r, 25));
+      }
+    } catch (e) {
+      await new Promise(r => setTimeout(r, 25));
+    }
+  }
+  keySending = false;
+  if (!pollBusy) pollState();
+}
+
+function updateDigits(containerId, masks) {
+  const svgs = document.querySelectorAll(`#${containerId} svg.digit`);
+  masks.forEach((mask, idx) => {
+    const svg = svgs[idx];
+    if (!svg) return;
+    for (let b = 0; b < 7; b++) {
+      svg.querySelector(".s" + b).classList.toggle("on", Boolean((mask >> b) & 1));
+    }
+  });
+}
+
+function updateDataReg(name, data) {
+  document.getElementById("wrap_" + name).classList.toggle("line-on", Boolean(data.ind));
+  const signSvg = document.querySelector(`#reg_${name} svg.sign`);
+  signSvg.querySelector(".sp").classList.toggle("on", Boolean(data.plus));
+  signSvg.querySelector(".sm").classList.toggle("on", Boolean(data.minus));
+  updateDigits("reg_" + name, data.digits);
+}
+
+const statusEl = document.getElementById("status");
+let pollBusy = false;
+let pollTimer = null;
+
+async function pollState() {
+  if (pollBusy) return;
+  pollBusy = true;
+  clearTimeout(pollTimer);
+  try {
+    const res = await fetch("/api/state");
+    const st = await res.json();
+
+    document.getElementById("comp_acty").classList.toggle("on", Boolean(st.comp_acty));
+    ["prog", "verb", "noun"].forEach(r => {
+      document.getElementById("lbl_" + r).classList.toggle("on", Boolean(st[r].ind));
+      updateDigits("reg_" + r, st[r].digits);
+    });
+    updateDataReg("r1", st.r1);
+    updateDataReg("r2", st.r2);
+    updateDataReg("r3", st.r3);
+
+    for (const [name, on] of Object.entries(st.alarms)) {
+      if (alarmEls[name]) alarmEls[name].classList.toggle("on", Boolean(on));
+    }
+    statusEl.textContent = "Online";
+  } catch (e) {
+    statusEl.textContent = "Offline / čekám na Pico...";
+  } finally {
+    pollBusy = false;
+    pollTimer = setTimeout(pollState, 80);
+  }
+}
+
+pollState();
+</script>
+</body>
+</html>

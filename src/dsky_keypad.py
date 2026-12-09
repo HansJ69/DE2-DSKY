@@ -69,6 +69,12 @@ class KeypadMatrix:
             self._event_queue.pop(cfg.ZERO_VALUE)
         self._event_queue.append(event)
 
+    def inject_event(self, key, event_type=EventType.KEY_DOWN, timestamp_ms=None):
+        """Vlozi virtualni udalost tlacitka (napr. z webu) primo do FIFO fronty."""
+        if timestamp_ms is None:
+            timestamp_ms = time.ticks_ms()
+        self._push_event(KeyEvent(key, event_type, timestamp_ms))
+
     def scan(self, now_ms=None):
         """Proskenuje vsechny radky/sloupce a vyhodnoti debounce."""
         if now_ms is None:

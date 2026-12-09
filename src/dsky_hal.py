@@ -19,8 +19,7 @@ from dsky_elements import (
     QMC5883P,
     GPS_NEO6M,
 )
-from dsky_keypad import KeypadMatrix
-
+from dsky_keypad import KeypadMatrix, EventType
 
 class DSKY_HAL:
     """Hlavni vstupni bod hardwarove abstrakcni vrstvy DSKY."""
@@ -363,3 +362,24 @@ class DSKY_HAL:
     def pop_key_event(self):
         """Vrati nejstarsi udalost klavesnice, nebo None."""
         return self.keypad.pop_event()
+
+    # -------------------------------------------------------------------------
+    # Rozhrani pro webovy panel (cteni stavu a vstrikovani klaves)
+    # -------------------------------------------------------------------------
+    def get_panel_state(self):
+        """Vrati aktualni fyzicky stav celni desky (bez podsviceni klavesnice)."""
+        return {
+            "comp_acty": self.comp_acty.get_state(),
+            "prog": self.prog.get_panel_state(),
+            "verb": self.verb.get_panel_state(),
+            "noun": self.noun.get_panel_state(),
+            "r1": self.r1.get_panel_state(),
+            "r2": self.r2.get_panel_state(),
+            "r3": self.r3.get_panel_state(),
+            "alarms": {name: seg.get_state() for name, seg in self.alarms.items()},
+        }
+
+    def inject_key(self, key, pressed=True):
+        """Vlozi udalost stisku nebo uvolneni klavesy do fronty klavesnice."""
+        ev_type = EventType.KEY_DOWN if pressed else EventType.KEY_UP
+        self.keypad.inject_event(key, ev_type)

@@ -182,6 +182,14 @@ class Digit:
             raise KeyError("Neznamy segment {!r} v digitu '{}'".format(seg_name, self.name))
         return self.segments[key]
 
+    def get_physical_mask(self):
+        """Vrati aktualni fyzickou 7bitovou masku segmentu (bit 0 = A .. bit 6 = G)."""
+        mask = 0
+        for idx, seg_name in enumerate(cfg.SEG_ORDER):
+            if self.segments[seg_name].get_state():
+                mask |= (1 << idx)
+        return mask
+
     def set_visible(self, visible):
         """Interni pomocna metoda pro synchronni skryti/zobrazeni pri blikani registru."""
         if visible:
@@ -253,6 +261,13 @@ class BaseRegister:
     def get_digit(self, index):
         """Vrati instanci Digit na pozici index (0 = nejlevejsi / MSB)."""
         return self.digits[index]
+
+    def get_panel_state(self):
+        """Vrati slovnik s aktualnim fyzickym stavem indikatoru a vsech digitu."""
+        return {
+            "ind": self.indicator.get_state(),
+            "digits": [d.get_physical_mask() for d in self.digits],
+        }
 
     def set_indicator(self, state, duration_ms=None):
         """Nastavi stav vyberoveho/nadpisoveho segmentu registru."""
@@ -394,12 +409,19 @@ class DataRegister(BaseRegister):
             self.sign_plus.off()
             self.sign_minus.off()
 
+    def get_panel_state(self):
+        """Vrati stav registru vcetne fyzickeho stavu znamenek + a -."""
+        state = super().get_panel_state()
+        state["plus"] = self.sign_plus.get_state()
+        state["minus"] = self.sign_minus.get_state()
+        return state
+
     def set_sign(self, sign):
         """Nastavi znamenko ('+', '-', nebo None)."""
         self._sign = sign
         if not self._is_blinking or self._blink_visible:
             self._apply_sign(sign)
-
+    
     def set_value(self, value, leading_zeros=True, show_plus=True):
         """Nastavi cele cislo -99999..+99999, nebo None pro zhasnuti."""
         if value is None:

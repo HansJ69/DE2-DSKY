@@ -14,7 +14,7 @@ class BaseProgram:
     PROG_ID = -1
     NAME = "BASE"
 
-    # Mnozina cisel NOUN, ktere lze cist pres V06 a V16
+    # Mnozina cisel NOUN, ktere lze cist pres V01-V07 a V11-V17
     READABLE_NOUNS = ()
 
     # Slovnik {noun: tuple_povolene_load_verby}, napr. {20: (21, 22, 24)}
@@ -66,7 +66,7 @@ class BaseProgram:
         return False
 
     # -------------------------------------------------------------------------
-    # Prime udalosti klavesnice a tlacitek PRO / RSET
+    # Prime udalosti klavesnice a ridicich prikazu (PRO / RSET / V32 / V34)
     # -------------------------------------------------------------------------
     def on_key(self, key):
         """Prima obsluha stisknute klavesy ve stavu IDLE (mimo VERB/NOUN/RSET).
@@ -76,11 +76,19 @@ class BaseProgram:
         return False
 
     def on_proceed(self):
-        """Vola se pri stisku PRO, pokud jej nezpracoval on_key()."""
+        """Vola se pri stisku PRO nebo prikazu V33, pokud jej nezpracoval on_key()."""
         pass
 
     def on_reset(self):
         """Vola se pri stisku RSET (po zhasnuti OPR ERR a PROG)."""
+        pass
+
+    def on_recycle(self):
+        """Vola se pri prikazu V32 (navrat na zacatek aktualniho kroku programu)."""
+        self.on_start()
+
+    def on_terminate(self):
+        """Vola se pri prikazu V34 (ukonceni aktualni operace / monitoringu)."""
         pass
 
     # -------------------------------------------------------------------------
@@ -99,8 +107,21 @@ class BaseProgram:
         return scaled
 
     @staticmethod
+    def to_dp(value, scale=100000):
+        """Prevede float/int na 10mistne cislo s dvojitou presnosti (DP) pro V07/V17."""
+        if value is None:
+            return None
+        max_dp = 9_999_999_999
+        scaled = int(round(float(value) * scale))
+        if scaled > max_dp:
+            return max_dp
+        if scaled < -max_dp:
+            return -max_dp
+        return scaled
+
+    @staticmethod
     def as_octal(value):
         """Oznaci celociselnou hodnotu pro zobrazeni v oktalove soustave."""
         if value is None:
             return None
-        return (sys_cfg.MODE_OCT, int(value))
+        return (sys_cfg.MODE_OCT, int(value) & hw_cfg.OCTAL_MAX)

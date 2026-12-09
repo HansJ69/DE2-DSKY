@@ -6,9 +6,9 @@ hal = DSKY_HAL()
 hal.lamp_test(duration_ms=2000)
 hal.update()
 
-#hal.lamp_test(1000)
+hal.lamp_test(1000)
 
 
 while True:
-    hal.diag_bit_walk(500,5000,False)
+    #hal.diag_bit_walk(500,5000,False)
     time.sleep(1000)
