@@ -38,68 +38,104 @@ Příklad: `VERB 16 NOUN 36` znamená "průběžně zobrazuj čas počítače".
 
 ## O projektu
 
-Cílem projektu je co nejvěrněji napodobit rozhraní **DSKY** z Apolla. Maketa je postavená na **Raspberry Pi Pico** a **vlastní desce plošných spojů (PCB)**.
+Cílem projektu je co nejvěrněji napodobit rozhraní **DSKY** z Apolla. Maketa je postavená na **Raspberry Pi Pico 2 W** a **třech vlastních deskách plošných spojů (PCB)**.
 
 ### Funkce
 
-- Zadávání příkazů systémem **VERB / NOUN** stejně jako v Apolu.
-- Několik původních kombinací VERB a NOUN, například zobrazení času.
-- Čtení dat z **GPS** a **IMU** přes vlastní VERB/NOUN kódy.
-- Vlastní příkazy nad rámec originálu.
+- Zadávání příkazů systémem **VERB / NOUN** stejně jako v Apollu.
+- Původní verby, např. **V06** (zobrazení), **V16** (průběžné sledování), **V21–V25** (zadání dat), **V34** (ukončení), **V35** (lamp test), **V37** (změna programu).
+- Čtení dat ze senzorů přes vlastní nouny: teplota a vlhkost (**N70**), akcelerometr a gyroskop (**N80–N82**), kompas (**N90–N91**), GPS poloha, čas a datum (**N60–N65**).
+- Programy: **P00** (nečinnost), **P02** (kalkulačka), **P99** (světelná show).
+- Webové rozhraní přes Wi-Fi Pica.
 
 ### Autentičnost
 
-- **Klávesnice:** mechanické spínače pro odpovídající hmat a zvuk tlačítek.
+- **Klávesnice:** mechanické spínače Cherry MX pro odpovídající hmat a zvuk tlačítek.
 - **Displej:** místo hotových displejů jsou segmenty tvořeny jednotlivými LED diodami, nad kterými je tvarovaný difuzér. Ten světlo rozptýlí a vytvoří tvar sedmisegmentové číslice. Barva a vzhled se tak co nejvíc blíží původnímu elektroluminiscenčnímu displeji.
 - **Kontrolky:** stavové indikátory (původně žárovičky v oknech kontrolek) jsou na panelu ve stejném uspořádání jako na originále.
 
-### Multiplexování
+### Řízení LED a klávesnice
 
-Aby se ušetřily piny Pica, je většina periferií řízena **multiplexně**:
+Aby se ušetřily piny Pica:
 
-- **Klávesnice** je zapojena jako maticová (řádky a sloupce).
-- **LED segmenty displeje** jsou ovládány multiplexem, kdy se jednotlivé číslice rychle střídají.
-- **Kontrolky** jsou ve vlastní multiplexní matici.
+- **Všechny LED** (segmenty displeje, výstražné kontrolky i podsvícení kláves) jsou řízeny **staticky** přes jeden řetěz 15 posuvných registrů s proudovými výstupy **SCT2024** (15 × 16 = 240 výstupů). Každá LED má vlastní výstup, displej se tedy nemultiplexuje a nebliká. Celý řetěz se ovládá jen třemi signály (DATA, CLK, LATCH) a jas třemi PWM signály (OE).
+  - bity 0–191: deska displeje (12 × SCT2024),
+  - bity 192–239: deska kontrolek a klávesnice (3 × SCT2024).
+- **Klávesnice** je zapojena jako **maticová** 4 řádky × 5 sloupců a skenuje se multiplexně.
 
-## Schéma
+## Schémata
 
-### Blokové schéma obvodu
+### Blokové schéma
 
 ![Blokové schéma obvodu](pictures/blokove_schema_svetle.png)
 
+### Schéma zapojení
 
+Elektrická schémata jednotlivých desek (export z KiCadu):
+
+| Deska | Schéma (PDF) | Projekt KiCad |
+|---|---|---|
+| Hlavní deska (Pico, napájení, konektory) | [main_board_schema.pdf](pcb/main_board/main_board_schema.pdf) | [`pcb/main_board/`](pcb/main_board/) |
+| Deska LED displeje | [DSKY_led_display_schema.pdf](pcb/led_display/DSKY_led_display_schema.pdf) | [`pcb/led_display/`](pcb/led_display/) |
+| Deska kontrolek a klávesnice | [lights_keyboard_schema.pdf](pcb/lights_keyboard/lights_keyboard_schema.pdf) | [`pcb/lights_keyboard/`](pcb/lights_keyboard/) |
+
+### Přiřazení pinů
+
+![Přiřazení GPIO pinů Raspberry Pi Pico](pictures/raspberryPi_GPIO_assignment.png)
+*Přiřazení GPIO pinů Raspberry Pi Pico (platné hodnoty viz tabulka)*
+
+| Funkce | Piny |
+|---|---|
+| UART – GPS (TX / RX) | GP0 / GP1 |
+| SPI0 – posuvné registry (CLK / DATA) | GP2 / GP3 |
+| I2C – senzory (SDA / SCL) | GP4 / GP5 |
+| OE – PWM jas (klávesnice / kontrolky / displej) | GP6 / GP7 / GP8 |
+| LATCH | GP9 |
+| Řádky klávesnice Y0, Y1, Y2, Y3 | GP13, GP12, GP11, GP10 |
+| Sloupce klávesnice X0, X1, X2, X3, X4 | GP15, GP14, GP16, GP18, GP17 |
 
 ## Hardware
 
 ### Kusovník (BOM)
 
-| Kategorie | Hodnota / Typ | Pouzdro / Footprint | DSKY | LK | MB | Celkem | Reference & Poznámky | Odkaz / Datasheet |
+**DSKY** = deska displeje, **LK** = deska kontrolek a klávesnice, **MB** = hlavní deska.
+
+| Součástka | Funkce | Pouzdro | DSKY | LK | MB | Celkem | Reference | Datasheet / odkaz |
 |---|---|---|---:|---:|---:|---:|---|---|
-| LED (SMD) | LED 0805 Studená bílá (Cold White) | 0805 (2012 Metric) | 188 | 0 | 0 | 188 | DSKY: D3–D190 | – |
-| LED (SMD) | LED 0805 Teplá bílá (Warm White) | 0805 (2012 Metric) | 0 | 14 | 0 | 14 | LK: D1–D14 (výstražné kontrolky) | – |
-| LED (THT) | LED 3mm / 5mm Studená bílá (Cold White) | THT (pro spínače Cherry MX) | 0 | 19 | 0 | 19 | LK: podsvícení SW1–SW19 | – |
-| Spínač | Cherry MX (1.00u s otvorem pro LED) | CherryMX_1.00u_LED | 0 | 19 | 0 | 19 | LK: SW1–SW19 | [Alza – Keychron K Pro Switch Mint](https://www.alza.cz/keychron-k-pro-switch-mint-110-pcs-d12749940.htm) |
-| IO (Driver) | SCT2024CSSG | SSOP-24 | 12 | 3 | 0 | 15 | DSKY: IC1–IC12; LK: IC1–IC3 | [SCT2024 Datasheet (AllDatasheet)](https://www.alldatasheet.com/view.jsp?Searchword=SCT2024) |
-| Mikrokontrolér | Raspberry Pi Pico W | THT Modul | 0 | 0 | 1 | 1 | MB: A1 | [Raspberry Pi Pico Datasheet (PDF)](https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf) |
-| Napájení | DC/DC měnič LM2596 modul | DC_DC_LM2596_small | 0 | 1 | 0 | 1 | LK: U1 | [Drátek – Modul LM2596](https://dratek.cz/arduino-platforma/1303-stepdown-nastavitelny-menic-s-lm2596-dc-dc.html) / [TI LM2596 Datasheet (PDF)](https://www.ti.com/lit/ds/symlink/lm2596.pdf) |
-| Napájení | LD1117V33 (3.3V LDO) | TO-220-3 Vertical | 0 | 1 | 1 | 2 | LK: U2; MB: U1 | – |
-| Napájení | LM7805 (5V regulátor) | TO-220-3 Vertical | 0 | 0 | 1 | 1 | MB: U2 | – |
-| Dioda | SS24A (Schottky 40V 2A) | SMA (DO-214AC) | 0 | 0 | 1 | 1 | MB: D1 | – |
-| Kondenzátor | 4.7 µF (4u7) | 0805 (2012 Metric) | 12 | 3 | 0 | 15 | DSKY: C1–C12; LK: C1–C3 | – |
-| Rezistor | 33 Ω | 0805 (2012 Metric) | 0 | 0 | 5 | 5 | MB: R1–R5 | – |
-| Rezistor | 750 Ω | 0805 (2012 Metric) | 0 | 1 | 0 | 1 | LK: R1 | – |
-| Rezistor | 910 Ω | 0805 (2012 Metric) | 12 | 2 | 0 | 14 | DSKY: R1–R12; LK: R2, R3 | – |
-| Konektor | JST XH 1x04 pin (2.50 mm) | JST_XH_B4B-XH-A | 0 | 0 | 2 | 2 | MB: J7, J8 | – |
-| Konektor | JST XH 1x08 pin (2.50 mm) | JST_XH_B8B-XH-A | 0 | 1 | 1 | 2 | LK: J1; MB: J4 | – |
-| Konektor | JST XH 1x10 pin (2.50 mm) | JST_XH_B10B-XH-A | 1 | 0 | 1 | 2 | DSKY: J1; MB: J6 | – |
-| Konektor | JST XH 1x11 pin (2.50 mm) | JST_XH_B11B-XH-A | 0 | 1 | 1 | 2 | LK: J2; MB: J5 | – |
-| Svorkovnice | Phoenix Contact MCV 1,5/2-G-5.08 (1x02) | PhoenixContact 5.08 mm | 0 | 0 | 3 | 3 | MB: J1, J2, J3 | – |
-| Pin Header | PinHeader 1x07 pin (2.54 mm) | PinHeader_1x07_P2.54mm | 0 | 0 | 3 | 3 | MB: J9, J10, J11 | – |
-| **CELKEM SOUČÁSTEK** | | | **225** | **65** | **20** | **310** | | |
+| Raspberry Pi Pico 2 W | řídicí mikrokontrolér (RP2350, Wi-Fi) | THT modul | 0 | 0 | 1 | 1 | MB: A1 | [Pico 2 W datasheet](https://datasheets.raspberrypi.com/picow/pico-2-w-datasheet.pdf) |
+| SCT2024CSSG | 16kanálový posuvný registr s proudovými výstupy, budí LED | SSOP-24 | 12 | 3 | 0 | 15 | DSKY: IC1–IC12; LK: IC1–IC3 | [SCT2024](https://www.alldatasheet.com/view.jsp?Searchword=SCT2024) |
+| LED 0805 studená bílá | segmenty displeje (PROG, VERB, NOUN, R1–R3) | 0805 | 188 | 0 | 0 | 188 | DSKY: D3–D190 | – |
+| LED 0805 teplá bílá | výstražné kontrolky | 0805 | 0 | 14 | 0 | 14 | LK: D1–D14 | – |
+| LED 3 mm studená bílá | podsvícení kláves | THT | 0 | 19 | 0 | 19 | LK: podsvícení SW1–SW19 | – |
+| Spínač Cherry MX (1u, s otvorem pro LED) | tlačítka klávesnice | CherryMX_1.00u_LED | 0 | 19 | 0 | 19 | LK: SW1–SW19 | [Alza – Keychron K Pro Switch Mint](https://www.alza.cz/keychron-k-pro-switch-mint-110-pcs-d12749940.htm) |
+| Modul LM2596 | step-down měnič, napájení LED | DC_DC_LM2596_small | 0 | 1 | 0 | 1 | LK: U1 | [TI LM2596](https://www.ti.com/lit/ds/symlink/lm2596.pdf) / [Drátek](https://dratek.cz/arduino-platforma/1303-stepdown-nastavitelny-menic-s-lm2596-dc-dc.html) |
+| LM7805 | lineární stabilizátor 5 V | TO-220 | 0 | 0 | 1 | 1 | MB: U2 | [TI LM340 / LM7805](https://www.ti.com/lit/ds/symlink/lm340.pdf) |
+| LD1117V33 | LDO stabilizátor 3,3 V | TO-220 | 0 | 1 | 1 | 2 | LK: U2; MB: U1 | [ST LD1117](https://www.st.com/resource/en/datasheet/ld1117.pdf) |
+| SS24A (Schottky 40 V / 2 A) | ochrana proti přepólování napájení | SMA (DO-214AC) | 0 | 0 | 1 | 1 | MB: D1 | [SS24A](https://www.farnell.com/datasheets/2864056.pdf) |
+| Kondenzátor 4,7 µF | blokování napájení SCT2024 | 0805 | 12 | 3 | 0 | 15 | DSKY: C1–C12; LK: C1–C3 | – |
+| Rezistor 33 Ω | sériové rezistory na signálech k deskám | 0805 | 0 | 0 | 5 | 5 | MB: R1–R5 | – |
+| Rezistor 750 Ω | nastavení proudu LED (R-EXT SCT2024) | 0805 | 0 | 1 | 0 | 1 | LK: R1 | – |
+| Rezistor 910 Ω | nastavení proudu LED (R-EXT SCT2024) | 0805 | 12 | 2 | 0 | 14 | DSKY: R1–R12; LK: R2, R3 | – |
+| JST XH 1×4 | konektory I2C a UART pro senzory a GPS | JST_XH_B4B-XH-A | 0 | 0 | 2 | 2 | MB: J7, J8 | [JST XH](https://www.jst-mfg.com/product/pdf/eng/eXH.pdf) |
+| JST XH 1×8 | propojení s deskou kontrolek – řízení LED (DATA, CLK, LATCH, OE) | JST_XH_B8B-XH-A | 0 | 1 | 1 | 2 | LK: J1; MB: J4 | [JST XH](https://www.jst-mfg.com/product/pdf/eng/eXH.pdf) |
+| JST XH 1×10 | propojení s deskou displeje | JST_XH_B10B-XH-A | 1 | 0 | 1 | 2 | DSKY: J1; MB: J6 | [JST XH](https://www.jst-mfg.com/product/pdf/eng/eXH.pdf) |
+| JST XH 1×11 | propojení s deskou klávesnice – matice tlačítek | JST_XH_B11B-XH-A | 0 | 1 | 1 | 2 | LK: J2; MB: J5 | [JST XH](https://www.jst-mfg.com/product/pdf/eng/eXH.pdf) |
+| Svorkovnice Phoenix MCV 1,5/2-G-5.08 | vstup napájení, napájení LED, měnič | 5,08 mm | 0 | 0 | 3 | 3 | MB: J1, J2, J3 | – |
+| Pin header 1×7 | rozvod +3,3 V, GND a vývody GPIO pro senzory | 2,54 mm | 0 | 0 | 3 | 3 | MB: J9, J10, J11 | – |
+| **Celkem na deskách** | | | **225** | **65** | **20** | **310** | | |
+
+**Externí moduly** (připojené kabelem k hlavní desce):
+
+| Modul | Funkce | Rozhraní | Počet | Datasheet |
+|---|---|---|---:|---|
+| GY-213V-HTU21D | teplota a vlhkost | I2C (0x40) | 1 | [HTU21D](https://cdn.sparkfun.com/assets/4/d/6/3/8/ENG_DS_HPC199_6_A6.pdf) |
+| MPU-6050 | akcelerometr a gyroskop | I2C (0x68) | 1 | [MPU-6000/6050](https://invensense.tdk.com/wp-content/uploads/2015/02/MPU-6000-Datasheet1.pdf) |
+| QMC5883P | kompas (magnetometr) | I2C (0x2C) | 1 | [QMC5883P](https://cdn-shop.adafruit.com/product-files/6388/C2847467.pdf) |
+| GY-NEO6MV2 (u-blox NEO-6M) | GPS – poloha, čas, datum | UART 9600 Bd | 1 | [u-blox NEO-6](https://content.u-blox.com/sites/default/files/products/documents/NEO-6_DataSheet_%28GPS.G6-HW-09005%29.pdf) |
 
 ## Software
 
-- Jazyk / platforma: MicroPython na Raspberry Pi Pico 2 W
+- Jazyk / platforma: **MicroPython `vX.Y.Z`** (port `RPI_PICO2_W`) na Raspberry Pi Pico 2 W
 - Knihovny: pouze vestavěné moduly MicroPythonu, žádné externí závislosti
   - `machine` – `Pin`, `SPI`, `PWM`, `I2C`, `UART` (periferie Pica)
   - `network`, `socket`, `select` – Wi-Fi a webové rozhraní
@@ -108,59 +144,71 @@ Aby se ušetřily piny Pica, je většina periferií řízena **multiplexně**:
 
 ### Architektura
 
-Firmware je rozdělen do vrstev. Zatím je hotová vrstva HAL, další dvě jsou navržené ve specifikaci (`apollo_dsky_operation_firmware_specification.md`).
+Firmware je rozdělen do tří vrstev: hardwarová vrstva (HAL), systémová vrstva (VERB/NOUN, stavový automat) a programy. Podrobná dokumentace je ve složce [`src/dokumentace/`](src/dokumentace/).
 
 | Vrstva | Soubor | Úloha |
 |---|---|---|
-| Konfigurace | `hw_config.py` | Všechny piny, konstanty, bitové mapy posuvných registrů, font sedmisegmentovky a mapa klávesnice. Hardware se mění jen zde. |
-| Prvky displeje | `dsky_elements.py` | Třídy `Segment`, `Digit`, `ControlRegister` (PROG, VERB, NOUN) a `DataRegister` (R1–R3 se znaménkem). Obsahují neblokující blikání a časovače. |
-| Klávesnice | `dsky_keypad.py` | `KeypadMatrix` skenuje matici 4×5, filtruje zákmity (25 ms) a ukládá události `KEY_DOWN` / `KEY_UP` do FIFO fronty. |
-| Fasáda HAL | `dsky_hal.py` | Třída `DSKY_HAL` spojuje vše dohromady, řídí SPI a PWM a obsahuje lamp test. |
-| Ukázka | `example_hal.py` | Demo použití HAL a neblokující hlavní smyčky. |
-| UI stavový automat, dispatcher, programy | – | Zatím neimplementováno, viz specifikace. |
+| Vstupní bod | `main.py` | Vytvoří HAL, systém a webový server a v nekonečné smyčce je obsluhuje. |
+| Konfigurace HW | `hw_config.py` | Všechny piny, konstanty, bitové mapy posuvných registrů, font sedmisegmentovky a mapa klávesnice. Hardware se mění jen zde. |
+| Konfigurace systému | `sys_config.py` | Čísla verbů, nounů a programů, časování systémové vrstvy. |
+| Prvky displeje | `dsky_elements.py` | Třídy `Segment`, `Digit`, `ControlRegister` (PROG, VERB, NOUN) a `DataRegister` (R1–R3 se znaménkem). Neblokující blikání a časovače. |
+| Klávesnice | `dsky_keypad.py` | `KeypadMatrix` skenuje matici 4×5, filtruje zákmity a ukládá události `KEY_DOWN` / `KEY_UP` do FIFO fronty. |
+| HAL | `dsky_hal.py` | Třída `DSKY_HAL` řídí SPI, PWM, klávesnici, senzory a GPS, obsahuje lamp test. |
+| Systémová vrstva | `dsky_system.py` | Stavový automat zadávání VERB/NOUN, dispatcher příkazů, globální nouny senzorů, přepínání programů. |
+| Programy | `programs/` | `P00` nečinnost, `P02` kalkulačka, `P99` světelná show. Společný základ `base_program.py`. |
+| Web | `dsky_web.py`, `index.html`, `web_config.py` | Neblokující HTTP server a webové rozhraní přes Wi-Fi. |
 
-### Princip činnosti HAL
+### Princip činnosti
 
-- **Displej a kontrolky:** 240bitový framebuffer (30 B) se po SPI0 posílá do řetězu posuvných registrů (LED driverů SCT2024) a potvrzuje se pulzem na pinu LATCH. Data se odesílají jen při změně (`_dirty` příznak).
+- **Displej a kontrolky:** 240bitový framebuffer (30 B) se po SPI0 posílá do řetězu posuvných registrů SCT2024 a potvrzuje se pulzem na pinu LATCH. Data se odesílají jen při změně (příznak `_dirty`).
 - **Jas:** tři nezávislé PWM kanály na pinech OE (`DISPLAY`, `ALARM`, `KEYBOARD`), jas 0–100 %.
-- **Neblokující běh:** hlavní smyčka volá `hal.update()`, který skenuje klávesnici, obsluhuje blikání a časovače a případně odešle buffer.
-- **Rozhraní:** `hal.r1.set_value(-361)`, `hal.alarms["OPR ERR"].blink()`, `hal.key_leds[key].on()`, `hal.get_key_events()`, `hal.lamp_test()`.
+- **Neblokující běh:** všechny úlohy běží kooperativně v jedné smyčce. Žádná nečeká aktivně, každá si podle `time.ticks_ms()` hlídá, kdy má znovu proběhnout.
 
-### Piny
+### Časování úloh
 
-![Popis zapojení GPIO](pictures/raspberryPi_GPIO_assignment.png)
-*Popis prvků originálního DSKY*
+Hlavní smyčka (`main.py`) v každém průchodu zavolá `system.update()` (ten volá `hal.update()`) a `web.update()` a pak čeká 1 ms. Jednotlivé úlohy mají tyto periody:
 
-| Funkce | Piny |
-|---|---|
-| SPI0 (SCK / MOSI) | GP2 / GP3 |
-| Latch | GP9 |
-| OE (displej / alarmy / klávesnice) | GP8 / GP7 / GP6 |
-| Řádky klávesnice | GP13, GP12, GP11, GP10 |
-| Sloupce klávesnice | GP14, GP15, GP16, GP18, GP17 |
-| I2C (SDA / SCL), rezerva pro čidla | GP4 / GP5 |
-| UART (TX / RX), rezerva | GP0 / GP1 |
-
-### Plánovaná část (dle specifikace)
-
-- Stavový automat UI: `IDLE`, `ENTER_VERB`, `ENTER_NOUN`, `ENTER_DATA_R1–R3`, `LAMP_TEST`, `ERROR`
-- Dispatcher příkazů `(verb, noun)` a registr verbů, nounů a programů
-- Standardní verby: V06, V16, V21, V22, V23, V25, V35, V37
-- Příklady programů: P00 (nečinnost), P10 (teploměr), P20 (kalkulačka)
+| Úloha | Perioda / čas | Konstanta |
+|---|---|---|
+| Hlavní smyčka | každý průchod + pauza 1 ms | `MAIN_LOOP_SLEEP_MS` |
+| Skenování klávesnice | každý průchod | – |
+| Potlačení zákmitů klávesy | 25 ms | `KEYPAD_DEBOUNCE_MS` |
+| Ustálení řádku při skenování | 5 µs | `KEYPAD_SETTLE_US` |
+| Odeslání dat do posuvných registrů | jen při změně, SPI 1 MHz (240 bitů ≈ 0,25 ms) | `SPI_BAUDRATE` |
+| PWM jasu (OE) | 1 kHz | `PWM_FREQ_HZ` |
+| Čtení HTU21D (teplota, vlhkost) | 1000 ms, převod 55 ms | `HTU21D_POLL_PERIOD_MS`, `HTU21D_MEAS_TIME_MS` |
+| Čtení MPU-6050 (akcelerometr, gyro) | 20 ms (50 Hz) | `MPU6050_POLL_PERIOD_MS` |
+| Čtení QMC5883P (kompas) | 50 ms (20 Hz) | `QMC5883P_POLL_PERIOD_MS` |
+| Sběrnice I2C | 400 kHz | `I2C_FREQ` |
+| Příjem NMEA z GPS | každý průchod, UART 9600 Bd | `GPS_BAUDRATE` |
+| Obnova monitorovaných hodnot (V11–V17) | 500 ms | `MONITOR_PERIOD_MS` |
+| Bliknutí COMP ACTY | 120 ms | `COMP_ACTY_PULSE_MS` |
+| Blikání VERB + NOUN při zadávání | 500 ms (2 Hz) | `VN_FLASH_PERIOD_MS` |
+| Blikání OPR ERR | 300 ms | `ERR_FLASH_PERIOD_MS` |
+| Blikání KEY REL | 400 ms | `KEY_REL_FLASH_PERIOD_MS` |
+| Lamp test (V35) | 5 s | `LAMP_TEST_DURATION_MS` |
+| Obsluha webových klientů | každý průchod (neblokující `select`), odpojení po 15 s nečinnosti | `_CLIENT_IDLE_TIMEOUT_MS` |
+| Připojení k Wi-Fi při startu | max. 15 s | `WIFI_CONNECT_TIMEOUT_S` |
 
 ### Nahrání a spuštění
 
-- VScode
+1. Nahraj do Pica firmware MicroPythonu pro **Raspberry Pi Pico 2 W** (soubor `.uf2` z [micropython.org](https://micropython.org/download/RPI_PICO2_W/)): podrž tlačítko BOOTSEL, připoj USB a soubor zkopíruj na disk `RP2350`.
+2. Otevři složku `src/` ve **VS Code** s rozšířením **MicroPico**.
+3. V `web_config.py` nastav název a heslo Wi-Fi.
+4. Spusť příkaz *MicroPico: Upload project to Pico*.
+5. Po resetu se automaticky spustí `main.py`.
 
 ## Fotky / ukázka
 
 <table>
   <tr>
     <td><img src="pictures/IMG_1879.jpg" alt="Oživování DSKY – všechny desky zapojené na stole"></td>
+    <td><img src="pictures/IMG_1880.jpg" alt="Oživování DSKY – rozsvícené kontrolky a LED displej"></td>
   </tr>
 </table>
 
-*Oživování elektroniky: hlavní deska s Raspberry Pi Pico (vlevo), deska výstražných kontrolek, LED displej a klávesnice se spínači.*
+*Oživování elektroniky: hlavní deska s Raspberry Pi Pico (vlevo), deska výstražných kontrolek, LED displej a klávesnice se spínači Cherry MX.*
+
 ## Zdroje a inspirace
 
 - https://github.com/rrainey/DSKY-digital-indicator-replica/tree/master
@@ -196,6 +244,7 @@ DE2-DSKY/
 │   │   ├── DSKY_led_display.kicad_pro
 │   │   ├── DSKY_led_display.kicad_sch
 │   │   ├── DSKY_led_display.kicad_pcb
+│   │   ├── DSKY_led_display_schema.pdf   # schéma zapojení (PDF)
 │   │   └── gerber-V7/            # výrobní data (Gerbery a vrtání)
 │   ├── lights_keyboard/          # deska kontrolek a klávesnice
 │   │   ├── lights_keyboard.kicad_pro
@@ -204,11 +253,13 @@ DE2-DSKY/
 │   │   ├── buttonmatrix.kicad_sch
 │   │   ├── external_connections.kicad_sch
 │   │   ├── lights.kicad_sch
+│   │   ├── lights_keyboard_schema.pdf    # schéma zapojení (PDF)
 │   │   └── Gerber Files/         # výrobní data (Gerbery a vrtání)
 │   └── main_board/               # hlavní deska
 │       ├── main_board.kicad_pro
 │       ├── main_board.kicad_sch
 │       ├── main_board.kicad_pcb
+│       ├── main_board_schema.pdf         # schéma zapojení (PDF)
 │       └── gerber/               # výrobní data (Gerbery a vrtání)
 ├── src/                          # firmware v MicroPythonu
 │   ├── main.py                   # vstupní bod, spouští systém
@@ -234,13 +285,14 @@ V podsložkách s PCB jsou také pomocné soubory KiCadu, knihovny a zálohy ná
 
 ## Stav projektu
 
-- [x] Návrh schématu (PCB)
-- [x] Výběr součástek
-- [x] Návrh PCB
-- [ ] BOM
-- [x] Schema zapojení (přibližné)
-- [ ] Blokové schéma
-- [ ] Dokumentace a fotky
+- [x] Návrh schémat a PCB
+- [x] Výběr součástek a BOM
+- [x] Blokové schéma
+- [x] Oživení elektroniky
+- [x] Firmware: HAL, systémová vrstva VERB/NOUN, senzory, GPS, webové rozhraní
+- [x] Programy P00, P02, P99
+- [ ] Kompletace do krabičky
+- [ ] Fotky hotového zařízení
 
 ## Licence
 
