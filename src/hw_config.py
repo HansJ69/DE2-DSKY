@@ -13,7 +13,7 @@ SPI_PHASE = 0                   # CPHA
 
 PIN_SHIFT_CLK = 2               # GP2 -> SPI0 SCK
 PIN_SHIFT_DATA = 3              # GP3 -> SPI0 MOSI (bez MISO a CS)
-PIN_SHIFT_LATCH = 9             # GP9 -> LA (Latch)
+PIN_SHIFT_LATCH = 20            # GP9 -> LA (Latch)
 
 SHIFT_REG_BIT_COUNT = 240
 BITS_PER_BYTE = 8
@@ -37,7 +37,7 @@ CHANNEL_KEYBOARD = "KEYBOARD"
 CHANNEL_ALL = "ALL"
 
 OE_PINS = {
-    CHANNEL_DISPLAY: 8,         # GP8 -> OE_DISPLAY  (bity 0-191)
+    CHANNEL_DISPLAY: 21,         # GP8 -> OE_DISPLAY  (bity 0-191)
     CHANNEL_ALARM: 7,           # GP7 -> OE_ALARM    (bity 192-207)
     CHANNEL_KEYBOARD: 6,        # GP6 -> OE_KEYBOARD (bity 208-239)
 }

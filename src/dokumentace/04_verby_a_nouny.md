@@ -60,13 +60,14 @@ Tento dokument navazuje na [02_system_api.md](02_system_api.md) a shrnuje všech
 
 Tyto adresy jsou zabudovány přímo v systémové vrstvě (`DSKYSystem`), takže je lze zobrazit přes `V01`–`V07` nebo živě sledovat přes `V11`–`V17` **v libovolném aktivním programu**. Rozsah `N01`–`N49` zůstává plně vyhrazen pro vlastní Nouny jednotlivých programů (např. `N01` v `P00`, `N01`–`N02` v `P01`).
 
-### Systém a diagnostika (`N50`–`N52`)
+### Systém a diagnostika (`N50`–`N53`)
 
 | NOUN | Popis | Registr `R1` | Registr `R2` | Registr `R3` | Příklad použití |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **`N50`** | Stav hardwaru a senzorů | Bitová maska I2C senzorů v `OCT` (`1`=HTU, `2`=MPU, `4`=MAG) | GPS fix (`+00001` = ano, `+00000` = ne) | Počet GPS satelitů (`0`–`99`) | `V16 N50` |
 | **`N51`** | Jas panelu (`PWM`) | Jas `DISPLAY` (`0`–`100` %) | Jas `ALARM` (`0`–`100` %) | Jas `KEYBOARD` (`0`–`100` %) | `V06 N51`, `V21 N51` |
-| **`N52`** | Doba běhu (Uptime) | Hodiny od startu | Minuty (`0`–`59`) | Sekundy (`0`–`59`) | `V16 N52` |
+| **`N52`** | Doba běhu Pica (Uptime) | Hodiny od startu Pica | Minuty (`0`–`59`) | Sekundy (`0`–`59`) | `V16 N52` |
+| **`N53`** | Doba běhu programu | Hodiny od spuštění `PROG` | Minuty (`0`–`59`) | Sekundy (`0`–`59`) | `V16 N53` |
 
 *(U `N51` lze jas také měnit z klávesnice pomocí `V21 N51` až `V25 N51` zadáním hodnoty `+00000` až `+00100`.)*
 

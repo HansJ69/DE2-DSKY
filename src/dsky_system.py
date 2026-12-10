@@ -26,6 +26,9 @@ class DSKYSystem:
         self._active_prog = None
         self._active_prog_id = None
 
+        self._boot_ms = time.ticks_ms()
+        self._prog_start_ms = self._boot_ms
+
         # Aktualni logicke hodnoty registru VERB a NOUN
         self._current_verb = None
         self._current_noun = None
@@ -96,7 +99,13 @@ class DSKYSystem:
     def _norm_key(key):
         if key is None:
             return ""
-        return str(key).strip().upper().replace("_", " ")
+        norm = str(key).strip().upper().replace("_", " ")
+        aliases = {
+            "PLUS": sys_cfg.KEY_PLUS,
+            "MINUS": sys_cfg.KEY_MINUS,
+            "KEYREL": sys_cfg.KEY_KEY_REL,
+        }
+        return aliases.get(norm, norm)
 
     def _get_alarm(self, name):
         if name in self.hal.alarms:
@@ -145,6 +154,10 @@ class DSKYSystem:
         if self._active_prog is not None:
             self._active_prog.on_stop()
 
+        self._active_prog_id = prog_id
+        self._prog_start_ms = time.ticks_ms()
+        self.hal.prog.set_value(prog_id, leading_zeros=True)
+        
         self._stop_monitor()
         self._pending_registers = None
         self._set_key_rel(False)
@@ -240,6 +253,15 @@ class DSKYSystem:
             return self._write_builtin_noun(noun, values, modes)
         return False
 
+    @staticmethod
+    def _ticks_to_hms(start_ms):
+        """Prevede uplynuly cas od start_ms na trojici (hodiny, minuty, sekundy)."""
+        total_sec = max(0, time.ticks_diff(time.ticks_ms(), start_ms) // 1000)
+        hours = min(hw_cfg.DATA_REG_MAX, total_sec // 3600)
+        mins = (total_sec % 3600) // 60
+        secs = total_sec % 60
+        return (hours, mins, secs)
+
     def _read_builtin_noun(self, noun):
         """Obsluha vestavenych systemovych a senzorovych NOUNu (N50-N91)."""
         # N50: Stav hardwaru a senzoru
@@ -264,13 +286,13 @@ class DSKYSystem:
                 self.hal.get_brightness(hw_cfg.CHANNEL_KEYBOARD),
             )
 
-        # N52: Uptime od startu (hodiny, minuty, sekundy)
+        # N52: Uptime od startu Pica (hodiny, minuty, sekundy)
         if noun == sys_cfg.NOUN_SYS_UPTIME:
-            total_sec = time.ticks_diff(time.ticks_ms(), self._boot_ms) // 1000
-            hours = min(hw_cfg.DATA_REG_MAX, total_sec // 3600)
-            mins = (total_sec % 3600) // 60
-            secs = total_sec % 60
-            return (hours, mins, secs)
+            return self._ticks_to_hms(self._boot_ms)
+
+        # N53: Doba behu aktualniho programu (hodiny, minuty, sekundy)
+        if noun == sys_cfg.NOUN_SYS_PROG_UPTIME:
+            return self._ticks_to_hms(self._prog_start_ms)
 
         # N60-N65: GPS NEO-6M
         if 60 <= noun <= 65:

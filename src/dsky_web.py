@@ -171,7 +171,7 @@ class DSKYWebServer:
 
     @staticmethod
     def _url_decode(s):
-        return s.replace("%20", " ").replace("%2B", "+").replace("+", " ")
+        return s.replace("%20", " ").replace("%2B", "+").replace("%2b", "+")
 
     def _send_response(self, sock, status, content_type, body, keep_alive=True):
         body_bytes = body.encode("utf-8") if isinstance(body, str) else body

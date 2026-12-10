@@ -87,10 +87,11 @@ LOAD_VERBS_REGISTERS = {
 # =============================================================================
 # 3. GLOBALNI SYSTEMOVE A SENZOROVE NOUNY (dostupne ve vsech programech)
 # =============================================================================
-# System a diagnostika (N50-N52)
+# System a diagnostika (N50-N53)
 NOUN_SYS_HW_STATUS = 50         # R1=I2C maska (OCT), R2=GPS fix, R3=GPS satelity
 NOUN_SYS_BRIGHTNESS = 51        # R1=DISPLAY %, R2=ALARM %, R3=KEYBOARD % (cteni i V21-V25)
-NOUN_SYS_UPTIME = 52            # R1=hodiny, R2=minuty, R3=sekundy od startu
+NOUN_SYS_UPTIME = 52            # R1=hodiny, R2=minuty, R3=sekundy od startu Pica
+NOUN_SYS_PROG_UPTIME = 53       # R1=hodiny, R2=minuty, R3=sekundy od startu programu
 
 # GPS NEO-6M (N60-N65)
 NOUN_GPS_POS = 60               # R1=lat (*100), R2=lon (*100), R3=vyska (m)
@@ -117,6 +118,7 @@ BUILTIN_READABLE_NOUNS = (
     NOUN_SYS_HW_STATUS,
     NOUN_SYS_BRIGHTNESS,
     NOUN_SYS_UPTIME,
+    NOUN_SYS_PROG_UPTIME,
     NOUN_GPS_POS,
     NOUN_GPS_LAT_DP,
     NOUN_GPS_LON_DP,
