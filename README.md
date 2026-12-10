@@ -283,17 +283,6 @@ DE2-DSKY/
 
 V podsložkách s PCB jsou také pomocné soubory KiCadu, knihovny a zálohy návrhů. Výrobní data desky klávesnice jsou uložena také jako archiv `Gerber Files.zip`.
 
-## Stav projektu
-
-- [x] Návrh schémat a PCB
-- [x] Výběr součástek a BOM
-- [x] Blokové schéma
-- [x] Oživení elektroniky
-- [x] Firmware: HAL, systémová vrstva VERB/NOUN, senzory, GPS, webové rozhraní
-- [x] Programy P00, P02, P99
-- [ ] Kompletace do krabičky
-- [ ] Fotky hotového zařízení
-
 ## Licence
 
 Projekt je šířen pod licencí GPL-3.0, viz soubor [LICENSE](LICENSE).
