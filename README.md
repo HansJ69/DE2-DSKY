@@ -157,7 +157,6 @@ Firmware je rozdělen do vrstev. Zatím je hotová vrstva HAL, další dvě jsou
 <table>
   <tr>
     <td><img src="pictures/IMG_1879.jpg" alt="Oživování DSKY – všechny desky zapojené na stole"></td>
-    <td><img src="pictures/IMG_1880.jpg" alt="Oživování DSKY – rozsvícené kontrolky a LED displej"></td>
   </tr>
 </table>
 
