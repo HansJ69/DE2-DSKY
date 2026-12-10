@@ -99,8 +99,6 @@ Aby se ušetřily piny Pica, je většina periferií řízena **multiplexně**:
 
 ## Software
 
-## Software
-
 - Jazyk / platforma: MicroPython na Raspberry Pi Pico 2 W
 - Knihovny: pouze vestavěné moduly MicroPythonu, žádné externí závislosti
   - `machine` – `Pin`, `SPI`, `PWM`, `I2C`, `UART` (periferie Pica)
@@ -156,8 +154,14 @@ Firmware je rozdělen do vrstev. Zatím je hotová vrstva HAL, další dvě jsou
 
 ## Fotky / ukázka
 
--
+<table>
+  <tr>
+    <td><img src="pictures/IMG_1879.jpg" alt="Oživování DSKY – všechny desky zapojené na stole"></td>
+    <td><img src="pictures/IMG_1880.jpg" alt="Oživování DSKY – rozsvícené kontrolky a LED displej"></td>
+  </tr>
+</table>
 
+*Oživování elektroniky: hlavní deska s Raspberry Pi Pico (vlevo), deska výstražných kontrolek, LED displej a klávesnice se spínači.*
 ## Zdroje a inspirace
 
 - https://github.com/rrainey/DSKY-digital-indicator-replica/tree/master
