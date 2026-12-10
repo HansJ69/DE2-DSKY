@@ -65,7 +65,7 @@ Aby se ušetřily piny Pica, je většina periferií řízena **multiplexně**:
 
 ### Blokové schéma obvodu
 
-![Blokové schéma obvodu](pictures/blok_shem_obvodu.png)
+![Blokové schéma obvodu](pictures/blokove_schema_svetle.png)
 
 
 
@@ -102,7 +102,11 @@ Aby se ušetřily piny Pica, je většina periferií řízena **multiplexně**:
 ## Software
 
 - Jazyk / platforma: MicroPython na Raspberry Pi Pico 2 W
-- Knihovny: pouze vestavěné moduly MicroPythonu (`machine` – `Pin`, `SPI`, `PWM`; `time`), žádné externí závislosti
+- Knihovny: pouze vestavěné moduly MicroPythonu, žádné externí závislosti
+  - `machine` – `Pin`, `SPI`, `PWM`, `I2C`, `UART` (periferie Pica)
+  - `network`, `socket`, `select` – Wi-Fi a webové rozhraní
+  - `time`, `math`, `struct`, `json`, `os` – časování, výpočty, zpracování dat ze senzorů a konfigurace
+- Ovladače senzorů (HTU21D, MPU6050, QMC5883P, GPS NEO-6M) jsou napsané přímo v projektu, bez knihoven třetích stran.
 
 ### Architektura
 
@@ -164,26 +168,32 @@ Firmware je rozdělen do vrstev. Zatím je hotová vrstva HAL, další dvě jsou
 
 |Jméno|GitHub|Role|
 |-------|--------|------|
-| Adam Šimůnek | [@adamsim10](https://github.com/adamsim10) | - |
-| Jan Pikner | [@HansJ69](https://github.com/HansJ69) | - |
-| Jan Mareš | [@Error-30](https://github.com/Error-30) | - |
+| Adam Šimůnek | [@adamsim10](https://github.com/adamsim10) | software |
+| Jan Pikner | [@HansJ69](https://github.com/HansJ69) | hardware |
+| Jan Mareš | [@Error-30](https://github.com/Error-30) | dokumentace |
 
 ## Struktura repozitáře
 
 ```
 DE2-DSKY/
-├── docs/                         # prostor pro dokumentaci (zatím prázdný)
-├── models/                       # prostor pro 3D modely (zatím prázdný)
+├── docs/                         # prostor pro dokumentaci
+├── models/                       # 3D modely krabičky pro tisk
+│   ├── Aprint.3mf
+│   ├── Bprint.3mf
+│   └── Cprint.3mf
 ├── pictures/                     # obrázky a schémata použité v README
-│   ├── blok_shem_obvodu.png
+│   ├── blokove_schema_svetle.png
 │   ├── dsky_interface.png
-│   └── dsky_interface_diagram.png
+│   ├── dsky_interface_diagram.png
+│   ├── raspberryPi_GPIO_assignment.png
+│   ├── IMG_1879.jpg
+│   └── IMG_1880.jpg
 ├── pcb/                          # návrhy desek v KiCadu
 │   ├── led_display/              # deska LED displeje
 │   │   ├── DSKY_led_display.kicad_pro
 │   │   ├── DSKY_led_display.kicad_sch
 │   │   ├── DSKY_led_display.kicad_pcb
-│   │   └── DSKY_led_display.pdf
+│   │   └── gerber-V7/            # výrobní data (Gerbery a vrtání)
 │   ├── lights_keyboard/          # deska kontrolek a klávesnice
 │   │   ├── lights_keyboard.kicad_pro
 │   │   ├── lights_keyboard.kicad_sch
@@ -195,9 +205,24 @@ DE2-DSKY/
 │   └── main_board/               # hlavní deska
 │       ├── main_board.kicad_pro
 │       ├── main_board.kicad_sch
-│       └── main_board.kicad_pcb
-├── src/                          # prostor pro firmware (zatím prázdný)
-│   └── .gitkeep
+│       ├── main_board.kicad_pcb
+│       └── gerber/               # výrobní data (Gerbery a vrtání)
+├── src/                          # firmware v MicroPythonu
+│   ├── main.py                   # vstupní bod, spouští systém
+│   ├── hw_config.py              # piny, bitové mapy, font, mapa klávesnice
+│   ├── sys_config.py             # konfigurace systému, verby a nouny
+│   ├── web_config.py             # nastavení Wi-Fi a webového serveru
+│   ├── dsky_hal.py               # hardwarová vrstva (SPI, PWM, lamp test)
+│   ├── dsky_elements.py          # prvky displeje (segmenty, registry)
+│   ├── dsky_keypad.py            # skenování maticové klávesnice
+│   ├── dsky_system.py            # stavový automat, VERB/NOUN, senzory
+│   ├── dsky_web.py               # webové rozhraní
+│   ├── index.html                # stránka webového rozhraní
+│   ├── example_hal.py            # ukázka použití HAL
+│   ├── LED_TEST.py               # test LED
+│   ├── programs/                 # programy (P00 nečinnost, P02 kalkulačka, P99)
+│   └── dokumentace/              # dokumentace firmwaru (API, verby a nouny, tvorba programů)
+├── DE2_DSKY_poster.pdf           # poster projektu
 ├── LICENSE
 └── README.md
 ```
