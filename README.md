@@ -135,7 +135,7 @@ Elektrická schémata jednotlivých desek (export z KiCadu 10):
 
 ## Software
 
-- Jazyk / platforma: **MicroPython `v1.29.0`** (port `RPI_PICO2_W`) na Raspberry Pi Pico 2 W
+- Jazyk / platforma: **MicroPython `v1.28.0`** (port `RPI_PICO2_W`) na Raspberry Pi Pico 2 W
 - Knihovny: pouze vestavěné moduly MicroPythonu, žádné externí závislosti
   - `machine` – `Pin`, `SPI`, `PWM`, `I2C`, `UART` (periferie Pica)
   - `network`, `socket`, `select` – Wi-Fi a webové rozhraní
