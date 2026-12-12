@@ -164,6 +164,26 @@ Hlavní smyčka firmwaru ([`main.py`](src/main.py), [`dsky_system.py`](src/dsky_
 
 ```mermaid
 flowchart TD
+    A(["Start: main.py"]) --> B["Vytvoření objektů<br/>DSKY_HAL, DSKYSystem, DSKYWebServer"]
+    B --> C{{"Nekonečná smyčka"}}
+    C --> D["system.update()"]
+    D --> D1["hal.update()<br/>skenování klávesnice, čtení senzorů a GPS,<br/>blikání prvků, odeslání framebufferu po SPI (jen při změně)"]
+    D1 --> E{"Běží lamp test V35?"}
+    E -- ano --> E1{"Uplynulo 5 s<br/>nebo stisk RSET?"}
+    E1 -- ano --> E2["Konec lamp testu,<br/>obnova původního displeje"] --> W
+    E1 -- ne --> W
+    E -- ne --> F["Zpracování událostí KEY_DOWN<br/>stavovým automatem VERB/NOUN"]
+    F --> G{"Aktivní monitor V11–V17<br/>a uplynulo 500 ms?"}
+    G -- ano --> G1["Obnova hodnot v R1–R3"] --> H
+    G -- ne --> H["Běh aktivního programu<br/>program.update()"]
+    H --> W["web.update()<br/>neblokující obsluha HTTP klientů"]
+    W --> S["Pauza 1 ms"] --> C
+```
+
+Stavový automat zadávání příkazů VERB / NOUN ([`dsky_system.py`](src/dsky_system.py)):
+
+```mermaid
+flowchart TD
     I(["IDLE<br/>čekání na klávesu"]) -- VERB --> EV["ENTER_VERB<br/>zadávání 2 číslic verbu"]
     I -- NOUN --> EN["ENTER_NOUN<br/>zadávání 2 číslic nounu"]
     EV -- NOUN --> EN
@@ -182,38 +202,6 @@ flowchart TD
 ```
 
 Do stavu ERROR vede chybná klávesa nebo špatný počet číslic z kteréhokoli stavu; v ERROR se ignorují všechny klávesy kromě RSET. Klávesa KEY REL vrací ze stavů zadávání do IDLE, RSET vrací do IDLE vždy.
-
-Stavový automat zadávání příkazů VERB / NOUN ([`dsky_system.py`](src/dsky_system.py)):
-
-```mermaid
-stateDiagram-v2
-    [*] --> IDLE
-    IDLE --> ENTER_VERB: VERB
-    IDLE --> ENTER_NOUN: NOUN
-    ENTER_VERB --> ENTER_NOUN: NOUN
-    ENTER_VERB --> EXEC: ENTR (2 číslice)
-    ENTER_NOUN --> EXEC: ENTR (2 číslice)
-    state EXEC <<choice>>
-    EXEC --> IDLE: příkaz vykonán
-    EXEC --> ENTER_DATA: V21–V25
-    EXEC --> ENTER_PROG: V37 bez nounu
-    EXEC --> LAMP_TEST: V35
-    EXEC --> ERROR: neplatný příkaz
-    ENTER_DATA --> ENTER_DATA: ENTR, další registr
-    ENTER_DATA --> IDLE: ENTR v posledním registru
-    ENTER_PROG --> IDLE: číslo programu + ENTR
-    LAMP_TEST --> IDLE: po 5 s nebo RSET
-    ERROR --> IDLE: RSET
-    note right of ERROR
-        Do ERROR vede chybná klávesa nebo
-        špatný počet číslic z kteréhokoli stavu.
-        Bliká OPR ERR, ostatní klávesy se ignorují.
-    end note
-    note left of ENTER_VERB
-        KEY REL ze stavů zadávání vrací do IDLE.
-        RSET vrací do IDLE vždy.
-    end note
-```
 
 Vykonání příkazu po stisku ENTR (dispatcher verbů):
 
