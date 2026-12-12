@@ -319,7 +319,8 @@ class DSKY_HAL:
         Parametry:
             step_ms (int): Cas v ms mezi jednotlivymi bity.
             hold_all_ms (int): Cas v ms, po ktery zustane na konci rozsviceny cely registr.
-            accumulate (bool): 
+            accumulate (bool):
+
                 True  -> postupne plneni (100..., 110..., 111... az vse sviti)
                 False -> bezici bod (100..., 010..., 001..., na konci se rozsviti vse)
         """

@@ -148,15 +148,15 @@ Firmware je rozdělen do tří vrstev: hardwarová vrstva (HAL), systémová vrs
 
 | Vrstva | Soubor | Úloha |
 |---|---|---|
-| Vstupní bod | `main.py` | Vytvoří HAL, systém a webový server a v nekonečné smyčce je obsluhuje. |
-| Konfigurace HW | `hw_config.py` | Všechny piny, konstanty, bitové mapy posuvných registrů, font sedmisegmentovky a mapa klávesnice. Hardware se mění jen zde. |
-| Konfigurace systému | `sys_config.py` | Čísla verbů, nounů a programů, časování systémové vrstvy. |
-| Prvky displeje | `dsky_elements.py` | Třídy `Segment`, `Digit`, `ControlRegister` (PROG, VERB, NOUN) a `DataRegister` (R1–R3 se znaménkem). Neblokující blikání a časovače. |
-| Klávesnice | `dsky_keypad.py` | `KeypadMatrix` skenuje matici 4×5, filtruje zákmity a ukládá události `KEY_DOWN` / `KEY_UP` do FIFO fronty. |
-| HAL | `dsky_hal.py` | Třída `DSKY_HAL` řídí SPI, PWM, klávesnici, senzory a GPS, obsahuje lamp test. |
-| Systémová vrstva | `dsky_system.py` | Stavový automat zadávání VERB/NOUN, dispatcher příkazů, globální nouny senzorů, přepínání programů. |
-| Programy | `programs/` | `P00` nečinnost, `P02` kalkulačka, `P99` světelná show. Společný základ `base_program.py`. |
-| Web | `dsky_web.py`, `index.html`, `web_config.py` | Neblokující HTTP server a webové rozhraní přes Wi-Fi. |
+| Vstupní bod | [`main.py`](src/main.py) | Vytvoří HAL, systém a webový server a v nekonečné smyčce je obsluhuje. |
+| Konfigurace HW | [`hw_config.py`](src/hw_config.py) | Všechny piny, konstanty, bitové mapy posuvných registrů, font sedmisegmentovky a mapa klávesnice. Hardware se mění jen zde. |
+| Konfigurace systému | [`sys_config.py`](src/sys_config.py) | Čísla verbů, nounů a programů, časování systémové vrstvy. |
+| Prvky displeje | [`dsky_elements.py`](src/dsky_elements.py) | Třídy `Segment`, `Digit`, `ControlRegister` (PROG, VERB, NOUN) a `DataRegister` (R1–R3 se znaménkem). Neblokující blikání a časovače. |
+| Klávesnice | [`dsky_keypad.py`](src/dsky_keypad.py) | `KeypadMatrix` skenuje matici 4×5, filtruje zákmity a ukládá události `KEY_DOWN` / `KEY_UP` do FIFO fronty. |
+| HAL | [`dsky_hal.py`](src/dsky_hal.py) | Třída `DSKY_HAL` řídí SPI, PWM, klávesnici, senzory a GPS, obsahuje lamp test. |
+| Systémová vrstva | [`dsky_system.py`](src/dsky_system.py) | Stavový automat zadávání VERB/NOUN, dispatcher příkazů, globální nouny senzorů, přepínání programů. |
+| Programy |[ `programs/`](src/programs/) | `P00` nečinnost, `P02` kalkulačka, `P99` světelná show. Společný základ `base_program.py`. |
+| Web | [`dsky_web.py`](src/dsky_web.py), [`index.html`](src/index.html), [`web_config.py`](src/web_config.py) | Neblokující HTTP server a webové rozhraní přes Wi-Fi. |
 
 ### Princip činnosti
 
@@ -208,6 +208,26 @@ Hlavní smyčka (`main.py`) v každém průchodu zavolá `system.update()` (ten 
 </table>
 
 *Oživování elektroniky: hlavní deska s Raspberry Pi Pico (vlevo), deska výstražných kontrolek, LED displej a klávesnice se spínači Cherry MX.*
+
+## Poster
+
+Poster projektu: [DE2_DSKY_poster.pdf](DE2_DSKY_poster.pdf)
+
+### Dokumentace kódu (Sphinx)
+
+Dokumentace firmwaru se generuje nástrojem [Sphinx](https://www.sphinx-doc.org/) automaticky z docstringů zdrojových souborů ve složce [`src/`](src/). Podklady pro generování jsou ve složce [`docs/`](docs/):
+
+| Soubor | Obsah |
+|---|---|
+| [`docs/source/conf.py`](docs/source/conf.py) | konfigurace Sphinxu (cesta k `src/`, rozšíření `autodoc` a `viewcode`, mockování modulů `machine` a `network`) |
+| [`docs/source/index.rst`](docs/source/index.rst) | úvodní stránka a obsah |
+| [`docs/source/hal.rst`](docs/source/hal.rst) | hardwarová vrstva (`dsky_hal`, `dsky_elements`, `dsky_keypad`, `hw_config`) |
+| [`docs/source/system.rst`](docs/source/system.rst) | systémová vrstva (`dsky_system`, `sys_config`) |
+| [`docs/source/programy.rst`](docs/source/programy.rst) | programy (`base_program`, `P00`, `P02`, `P99`) |
+| [`docs/source/web.rst`](docs/source/web.rst) | webové rozhraní (`dsky_web`, `web_config`) |
+
+
+Výsledek se uloží do `docs/build/html/index.html`.
 
 ## Zdroje a inspirace
 

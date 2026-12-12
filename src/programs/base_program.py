@@ -45,6 +45,7 @@ class BaseProgram:
     def read_noun(self, noun):
         """Vrati 3prvkovou n-tici hodnot pro (R1, R2, R3).
         Polozka muze byt:
+
           - int: zobrazi se jako znamenkove dekadicke cislo (-99999..+99999)
           - ("OCT", int): zobrazi se jako neznaminkove oktalove cislo (00000..77777)
           - None: registr zustane zhasnuty

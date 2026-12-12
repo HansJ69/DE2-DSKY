@@ -2,11 +2,13 @@
 programs/p02_calc.py — P02: Programovatelna kalkulacka pro Apollo DSKY.
 R1 = prvni vstup, R2 = druhy vstup, R3 = vysledek.
 NOUN urcuje matematickou operaci:
-  - N01-N05: Cele ciselne operace (+, -, *, //, %)
-  - N11-N14: Desetinne operace s pevnou carkou x100 (+, -, *, /)
-  - N21-N25: Unarni operace nad R1 (sqrt, sqrt x100, x^2, -x, |x|)
+
+  - N01-N05: Cele ciselne operace ``(+, -, *, //, %)``
+  - N11-N14: Desetinne operace s pevnou carkou x100 ``(+, -, *, /)``
+  - N21-N25: Unarni operace nad R1 ``(sqrt, sqrt x100, x^2, -x, |x|)``
 
 Custom Verby:
+
   - V40 Nxx: Prepocte aktualni hodnoty v R1 a R2 podle nove operace Nxx
   - V41:     Prohodi hodnoty registru R1 <-> R2 a prepocte vysledek
   - V42:     Vynuluje kalkulacku (R1=0, R2=0, R3=0) a spusti nove zadavani
