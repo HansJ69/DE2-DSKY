@@ -158,6 +158,86 @@ Firmware je rozdělen do tří vrstev: hardwarová vrstva (HAL), systémová vrs
 | Programy | [`programs/`](src/programs/) | [`P00`](src/programs/p00_idle.py) nečinnost, [`P02`](src/programs/p02_calc.py) kalkulačka, [`P99`](src/programs/p99_fun.py) světelná show. Společný základ [`base_program.py`](src/programs/base_program.py). |
 | Web | [`dsky_web.py`](src/dsky_web.py), [`index.html`](src/index.html), [`web_config.py`](src/web_config.py) | Neblokující HTTP server a webové rozhraní přes Wi-Fi. |
 
+### Návrh softwaru
+
+Hlavní smyčka firmwaru ([`main.py`](src/main.py), [`dsky_system.py`](src/dsky_system.py)). Všechny úlohy běží kooperativně a neblokujícím způsobem:
+
+```mermaid
+flowchart TD
+    I(["IDLE<br/>čekání na klávesu"]) -- VERB --> EV["ENTER_VERB<br/>zadávání 2 číslic verbu"]
+    I -- NOUN --> EN["ENTER_NOUN<br/>zadávání 2 číslic nounu"]
+    EV -- NOUN --> EN
+    EV -- ENTR --> X{"Vykonání příkazu"}
+    EN -- ENTR --> X
+    X -- "V21–V25" --> ED["ENTER_DATA<br/>zadávání dat do R1–R3<br/>(ENTR po každém registru)"]
+    X -- "V37 bez nounu" --> EP["ENTER_PROG<br/>zadávání čísla programu"]
+    X -- "V35" --> LT["LAMP_TEST<br/>všechny LED na 5 s"]
+    X -- "ostatní platné" --> R(["zpět do IDLE"])
+    X -- "neplatný příkaz" --> ER["ERROR<br/>bliká OPR ERR"]
+    ED -- "hotovo" --> R
+    EP -- "číslo + ENTR" --> R
+    LT -- "po 5 s / RSET" --> R
+    ER -- RSET --> R
+    R -.-> I
+```
+
+Do stavu ERROR vede chybná klávesa nebo špatný počet číslic z kteréhokoli stavu; v ERROR se ignorují všechny klávesy kromě RSET. Klávesa KEY REL vrací ze stavů zadávání do IDLE, RSET vrací do IDLE vždy.
+
+Stavový automat zadávání příkazů VERB / NOUN ([`dsky_system.py`](src/dsky_system.py)):
+
+```mermaid
+stateDiagram-v2
+    [*] --> IDLE
+    IDLE --> ENTER_VERB: VERB
+    IDLE --> ENTER_NOUN: NOUN
+    ENTER_VERB --> ENTER_NOUN: NOUN
+    ENTER_VERB --> EXEC: ENTR (2 číslice)
+    ENTER_NOUN --> EXEC: ENTR (2 číslice)
+    state EXEC <<choice>>
+    EXEC --> IDLE: příkaz vykonán
+    EXEC --> ENTER_DATA: V21–V25
+    EXEC --> ENTER_PROG: V37 bez nounu
+    EXEC --> LAMP_TEST: V35
+    EXEC --> ERROR: neplatný příkaz
+    ENTER_DATA --> ENTER_DATA: ENTR, další registr
+    ENTER_DATA --> IDLE: ENTR v posledním registru
+    ENTER_PROG --> IDLE: číslo programu + ENTR
+    LAMP_TEST --> IDLE: po 5 s nebo RSET
+    ERROR --> IDLE: RSET
+    note right of ERROR
+        Do ERROR vede chybná klávesa nebo
+        špatný počet číslic z kteréhokoli stavu.
+        Bliká OPR ERR, ostatní klávesy se ignorují.
+    end note
+    note left of ENTER_VERB
+        KEY REL ze stavů zadávání vrací do IDLE.
+        RSET vrací do IDLE vždy.
+    end note
+```
+
+Vykonání příkazu po stisku ENTR (dispatcher verbů):
+
+```mermaid
+flowchart LR
+    A["ENTR:<br/>vykonání příkazu"] --> V{"Číslo verbu"}
+    V -- "V01–V07" --> V0["Jednorázové zobrazení nounu<br/>v R1–R3 (OCT / DEC / DP)"]
+    V -- "V11–V17" --> V1["Monitor: obnova nounu<br/>každých 500 ms"]
+    V -- "V27" --> V27["Číslo programu, počet<br/>programů a verze ROM"]
+    V -- "V32 / V33" --> V3["Recycle / Proceed<br/>předáno programu"]
+    V -- "V34" --> V34["Terminate: konec monitoru,<br/>smazání registrů"]
+    V -- "V35" --> V35["Lamp test na 5 s"]
+    V -- "V36" --> V36["Fresh start: návrat do P00"]
+    V -- "V21–V25" --> V2{"Lze do nounu<br/>zapisovat?"}
+    V2 -- ano --> V2a["Zadávání dat do R1–R3"]
+    V2 -- ne --> E1["OPR ERR"]
+    V -- "V37" --> V37{"Je zadán noun?"}
+    V37 -- ano --> V37a["Přepnutí na program Pxx"]
+    V37 -- ne --> V37b["Čekání na číslo programu"]
+    V -- "jiný" --> P{"Obslouží ho<br/>aktivní program?<br/>(např. V40–V42 v P02)"}
+    P -- ano --> OK["Vlastní akce programu"]
+    P -- ne --> E2["OPR ERR"]
+```
+
 ### Princip činnosti
 
 - **Displej a kontrolky:** 240bitový framebuffer (30 B) se po SPI0 posílá do řetězu posuvných registrů SCT2024 a potvrzuje se pulzem na pinu LATCH. Data se odesílají jen při změně (příznak `_dirty`).
