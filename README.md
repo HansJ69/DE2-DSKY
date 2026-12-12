@@ -71,13 +71,13 @@ Aby se ušetřily piny Pica:
 
 ### Schéma zapojení
 
-Elektrická schémata jednotlivých desek (export z KiCadu):
+Elektrická schémata jednotlivých desek (export z KiCadu 10):
 
 | Deska | Schéma (PDF) | Projekt KiCad |
 |---|---|---|
-| Hlavní deska (Pico, napájení, konektory) | [main_board_schema.pdf](pcb/main_board/main_board_schema.pdf) | [`pcb/main_board/`](pcb/main_board/) |
-| Deska LED displeje | [DSKY_led_display_schema.pdf](pcb/led_display/DSKY_led_display_schema.pdf) | [`pcb/led_display/`](pcb/led_display/) |
-| Deska kontrolek a klávesnice | [lights_keyboard_schema.pdf](pcb/lights_keyboard/lights_keyboard_schema.pdf) | [`pcb/lights_keyboard/`](pcb/lights_keyboard/) |
+| Hlavní deska (Pico, napájení, konektory) | [main_board.pdf](pcb/main_board/main_board.pdf) | [`pcb/main_board/`](pcb/main_board/) |
+| Deska LED displeje | [DSKY_led_display.pdf](pcb/led_display/DSKY_led_display.pdf) | [`pcb/led_display/`](pcb/led_display/) |
+| Deska kontrolek a klávesnice (4 listy: hlavní, matice tlačítek, kontrolky, konektory) | [lights_keyboard.pdf](pcb/lights_keyboard/lights_keyboard.pdf) | [`pcb/lights_keyboard/`](pcb/lights_keyboard/) |
 
 ### Přiřazení pinů
 
