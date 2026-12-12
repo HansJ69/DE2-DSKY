@@ -135,7 +135,7 @@ Elektrická schémata jednotlivých desek (export z KiCadu 10):
 
 ## Software
 
-- Jazyk / platforma: **MicroPython `vX.Y.Z`** (port `RPI_PICO2_W`) na Raspberry Pi Pico 2 W
+- Jazyk / platforma: **MicroPython `v1.29.0`** (port `RPI_PICO2_W`) na Raspberry Pi Pico 2 W
 - Knihovny: pouze vestavěné moduly MicroPythonu, žádné externí závislosti
   - `machine` – `Pin`, `SPI`, `PWM`, `I2C`, `UART` (periferie Pica)
   - `network`, `socket`, `select` – Wi-Fi a webové rozhraní
@@ -155,7 +155,7 @@ Firmware je rozdělen do tří vrstev: hardwarová vrstva (HAL), systémová vrs
 | Klávesnice | [`dsky_keypad.py`](src/dsky_keypad.py) | `KeypadMatrix` skenuje matici 4×5, filtruje zákmity a ukládá události `KEY_DOWN` / `KEY_UP` do FIFO fronty. |
 | HAL | [`dsky_hal.py`](src/dsky_hal.py) | Třída `DSKY_HAL` řídí SPI, PWM, klávesnici, senzory a GPS, obsahuje lamp test. |
 | Systémová vrstva | [`dsky_system.py`](src/dsky_system.py) | Stavový automat zadávání VERB/NOUN, dispatcher příkazů, globální nouny senzorů, přepínání programů. |
-| Programy |[ `programs/`](src/programs/) | `P00` nečinnost, `P02` kalkulačka, `P99` světelná show. Společný základ `base_program.py`. |
+| Programy | [`programs/`](src/programs/) | [`P00`](src/programs/p00_idle.py) nečinnost, [`P02`](src/programs/p02_calc.py) kalkulačka, [`P99`](src/programs/p99_fun.py) světelná show. Společný základ [`base_program.py`](src/programs/base_program.py). |
 | Web | [`dsky_web.py`](src/dsky_web.py), [`index.html`](src/index.html), [`web_config.py`](src/web_config.py) | Neblokující HTTP server a webové rozhraní přes Wi-Fi. |
 
 ### Princip činnosti
@@ -198,6 +198,29 @@ Hlavní smyčka (`main.py`) v každém průchodu zavolá `system.update()` (ten 
 4. Spusť příkaz *MicroPico: Upload project to Pico*.
 5. Po resetu se automaticky spustí `main.py`.
 
+### Dokumentace kódu (Sphinx)
+
+Dokumentace firmwaru se generuje nástrojem [Sphinx](https://www.sphinx-doc.org/) automaticky z docstringů zdrojových souborů ve složce [`src/`](src/). Podklady pro generování jsou ve složce [`docs/`](docs/):
+
+| Soubor | Obsah |
+|---|---|
+| [`docs/source/conf.py`](docs/source/conf.py) | konfigurace Sphinxu (cesta k `src/`, rozšíření `autodoc` a `viewcode`, mockování modulů `machine` a `network`) |
+| [`docs/source/index.rst`](docs/source/index.rst) | úvodní stránka a obsah |
+| [`docs/source/hal.rst`](docs/source/hal.rst) | hardwarová vrstva (`dsky_hal`, `dsky_elements`, `dsky_keypad`, `hw_config`) |
+| [`docs/source/system.rst`](docs/source/system.rst) | systémová vrstva (`dsky_system`, `sys_config`) |
+| [`docs/source/programy.rst`](docs/source/programy.rst) | programy (`base_program`, `P00`, `P02`, `P99`) |
+| [`docs/source/web.rst`](docs/source/web.rst) | webové rozhraní (`dsky_web`, `web_config`) |
+
+Vygenerování HTML dokumentace:
+
+```bash
+pip install sphinx sphinx-rtd-theme
+cd docs
+make html        # Windows: .\make.bat html
+```
+
+Výsledek se uloží do `docs/build/html/index.html`.
+
 ## Fotky / ukázka
 
 <table>
@@ -212,22 +235,6 @@ Hlavní smyčka (`main.py`) v každém průchodu zavolá `system.update()` (ten 
 ## Poster
 
 Poster projektu: [DE2_DSKY_poster.pdf](DE2_DSKY_poster.pdf)
-
-### Dokumentace kódu (Sphinx)
-
-Dokumentace firmwaru se generuje nástrojem [Sphinx](https://www.sphinx-doc.org/) automaticky z docstringů zdrojových souborů ve složce [`src/`](src/). Podklady pro generování jsou ve složce [`docs/`](docs/):
-
-| Soubor | Obsah |
-|---|---|
-| [`docs/source/conf.py`](docs/source/conf.py) | konfigurace Sphinxu (cesta k `src/`, rozšíření `autodoc` a `viewcode`, mockování modulů `machine` a `network`) |
-| [`docs/source/index.rst`](docs/source/index.rst) | úvodní stránka a obsah |
-| [`docs/source/hal.rst`](docs/source/hal.rst) | hardwarová vrstva (`dsky_hal`, `dsky_elements`, `dsky_keypad`, `hw_config`) |
-| [`docs/source/system.rst`](docs/source/system.rst) | systémová vrstva (`dsky_system`, `sys_config`) |
-| [`docs/source/programy.rst`](docs/source/programy.rst) | programy (`base_program`, `P00`, `P02`, `P99`) |
-| [`docs/source/web.rst`](docs/source/web.rst) | webové rozhraní (`dsky_web`, `web_config`) |
-
-
-Výsledek se uloží do `docs/build/html/index.html`.
 
 ## Zdroje a inspirace
 
@@ -247,7 +254,9 @@ Výsledek se uloží do `docs/build/html/index.html`.
 
 ```
 DE2-DSKY/
-├── docs/                         # prostor pro dokumentaci
+├── docs/                         # podklady pro dokumentaci Sphinx
+│   ├── Makefile, make.bat        # spuštění buildu
+│   └── source/                   # conf.py, index.rst, stránky modulů (.rst)
 ├── models/                       # 3D modely krabičky pro tisk
 │   ├── Aprint.3mf
 │   ├── Bprint.3mf
@@ -264,7 +273,7 @@ DE2-DSKY/
 │   │   ├── DSKY_led_display.kicad_pro
 │   │   ├── DSKY_led_display.kicad_sch
 │   │   ├── DSKY_led_display.kicad_pcb
-│   │   ├── DSKY_led_display_schema.pdf   # schéma zapojení (PDF)
+│   │   ├── DSKY_led_display.pdf  # schéma zapojení (PDF)
 │   │   └── gerber-V7/            # výrobní data (Gerbery a vrtání)
 │   ├── lights_keyboard/          # deska kontrolek a klávesnice
 │   │   ├── lights_keyboard.kicad_pro
@@ -273,13 +282,13 @@ DE2-DSKY/
 │   │   ├── buttonmatrix.kicad_sch
 │   │   ├── external_connections.kicad_sch
 │   │   ├── lights.kicad_sch
-│   │   ├── lights_keyboard_schema.pdf    # schéma zapojení (PDF)
+│   │   ├── lights_keyboard.pdf   # schéma zapojení (PDF)
 │   │   └── Gerber Files/         # výrobní data (Gerbery a vrtání)
 │   └── main_board/               # hlavní deska
 │       ├── main_board.kicad_pro
 │       ├── main_board.kicad_sch
 │       ├── main_board.kicad_pcb
-│       ├── main_board_schema.pdf         # schéma zapojení (PDF)
+│       ├── main_board.pdf        # schéma zapojení (PDF)
 │       └── gerber/               # výrobní data (Gerbery a vrtání)
 ├── src/                          # firmware v MicroPythonu
 │   ├── main.py                   # vstupní bod, spouští systém
