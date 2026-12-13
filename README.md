@@ -96,6 +96,18 @@ Elektrická schémata jednotlivých desek (export z KiCadu 10):
 
 ## Hardware
 
+### Napájení
+
+Celé zařízení se napájí z externího zdroje **12 V** přes svorkovnici na hlavní desce.
+
+- **12 V** → ochranná dioda SS24A (proti přepólování) → rozvod +12V
+- **LM7805** → **5 V** 
+- **LD1117V33** → **3,3 V** pro senzory na I2C a GPS
+- **LM2596** (step-down) → napájení LED (nastavitelné podle potřeby základního jasu)
+- Deska kontrolek a klávesnice má vlastní LD1117V33, aby posuvné registry SCT2024 měly oddělené napájení.
+
+Proud LED nastavují rezistory R-EXT u SCT2024 (750 Ω / 910 Ω).
+
 ### Kusovník (BOM)
 
 **DSKY** = deska displeje, **LK** = deska kontrolek a klávesnice, **MB** = hlavní deska.
@@ -258,6 +270,15 @@ Hlavní smyčka (`main.py`) v každém průchodu zavolá `system.update()` (ten 
 | Obsluha webových klientů | každý průchod (neblokující `select`), odpojení po 15 s nečinnosti | `_CLIENT_IDLE_TIMEOUT_MS` |
 | Připojení k Wi-Fi při startu | max. 15 s | `WIFI_CONNECT_TIMEOUT_S` |
 
+### Chování při chybách
+
+- **Chybějící senzor při startu:** HAL senzor neinicializuje a pokračuje bez něj. Při čtení jeho nounu se rozsvítí kontrolka **PROG**.
+- **Výpadek senzoru za běhu:** chyba komunikace na I2C se zachytí a program běží dál (displej může ukazovat poslední načtené hodnoty).
+- **Stav hardwaru:** `V06 N50` ukáže v R1 masku připojených senzorů (oktalově: 1 = HTU21D, 2 = MPU-6050, 4 = QMC5883P), v R2 GPS fix (0/1) a v R3 počet satelitů.
+- **GPS bez fixu:** nouny N60–N65 ukazují nuly. Indoor GPS většinou fix nezíská.
+- **Wi-Fi nedostupná:** po 15 s se připojování vzdá a DSKY běží dál offline. Hláška se vypíše jen na sériovou konzoli, na panelu ji nevidíte.
+- **Neplatný příkaz nebo chybná klávesa:** bliká **OPR ERR**, z chyby se dostanete klávesou **RSET**.
+
 ### Nahrání a spuštění
 
 1. Nahraj do Pica firmware MicroPythonu pro **Raspberry Pi Pico 2 W** (soubor `.uf2` z [micropython.org](https://micropython.org/download/RPI_PICO2_W/)): podrž tlačítko BOOTSEL, připoj USB a soubor zkopíruj na disk `RP2350`.
@@ -265,6 +286,21 @@ Hlavní smyčka (`main.py`) v každém průchodu zavolá `system.update()` (ten 
 3. V `web_config.py` nastav název a heslo Wi-Fi.
 4. Spusť příkaz *MicroPico: Upload project to Pico*.
 5. Po resetu se automaticky spustí `main.py`.
+
+### Ovládání
+
+Příkaz se zadává jako **VERB → 2 číslice → NOUN → 2 číslice → ENTR**.
+
+| Klávesy | Výsledek |
+|---|---|
+| `VERB 1 6 NOUN 7 0 ENTR` | průběžně zobrazuje teplotu a vlhkost |
+| `VERB 0 6 NOUN 5 0 ENTR` | stav hardwaru (senzory, GPS) |
+| `VERB 3 4 ENTR` | ukončí průběžné zobrazení |
+| `VERB 3 5 ENTR` | lamp test (všechny LED na 5 s) |
+| `VERB 3 7 ENTR 0 2 ENTR` | spustí program P02 (kalkulačka) |
+| `RSET` | zruší chybu OPR ERR |
+
+Úplný seznam verbů a nounů: [`src/dokumentace/04_verby_a_nouny.md`](src/dokumentace/04_verby_a_nouny.md)
 
 ### Dokumentace kódu (Sphinx)
 
